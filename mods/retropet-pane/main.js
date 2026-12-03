@@ -41,7 +41,7 @@ export default class Pane extends View {
       .border_1()
       .border_color(t.background + "00")
       .text_color(t.dim)
-      .hover((s) => s.border_color(ORANGE).text_color(ORANGE))
+      .hover((s) => s.border_color(t.accent).text_color(t.accent))
       .on_click((_e, cx) => {
         cx.stop_propagation();
         run(command, args);
@@ -65,13 +65,13 @@ export default class Pane extends View {
       .items_center()
       .bg(t.background)
       .border_b(2)
-      .border_color(p.focused ? ORANGE + "66" : t.border)
+      .border_color(p.focused ? t.accent + "66" : t.border)
       .on_hover((hovered, cx) => { this.hovered = hovered; cx.notify(); })
       .on_click(() => run("pane.focus", { pane }))
       .when(Boolean(pic), (el) => el.child(pic))
-      .child(div().size(6).flex_none().bg(p.focused ? ORANGE : t.border))
+      .child(div().size(6).flex_none().bg(p.focused ? t.accent : t.border))
       .child(div().flex_none().truncate().max_w(260).font_family(PX).text_size(16).line_height("16px")
-        .text_color(p.focused ? ORANGE : t.muted).child(name.toUpperCase()))
+        .text_color(p.focused ? t.accent : t.muted).child(name.toUpperCase()))
       .child(div().flex_1().truncate().font_family(PXS).text_size(11).text_color(t.dim).child(folder(p.cwd)))
       .when(Boolean(st), el => el.child(div().flex_none().px(4).h(15).flex().items_center().border_1().border_color(t[st] ?? t.dim)
         .font_family(PXS).font_weight(700).text_size(11).text_color(t[st] ?? t.dim).child(BADGE[st] ?? st.toUpperCase())))

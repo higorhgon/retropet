@@ -42,11 +42,11 @@ export default class WorkspaceChrome extends View {
       const row = (id, icon, label, dim, action) => h_flex().id(id).h(28).pl(9).pr(8).gap(9).items_center()
         .border_l(3).border_color(t.chrome + "00")
         .when(collapsed, el => el.relative().w(32).px(0).border_l(0).justify_center().tooltip(label))
-        .text_color(dim ? t.dim : t.muted).hover(s => s.border_color(ORANGE).bg(ORANGE + "1f").text_color(ORANGE)).cursor_pointer()
+        .text_color(dim ? t.dim : t.muted).hover(s => s.border_color(t.accent).bg(t.accent + "1f").text_color(t.accent)).cursor_pointer()
         .on_click(action).child(svg(`mods/retropet-chrome/${icon}.svg`).size(14))
         .when(!collapsed, el => el.child(div().font_family(PX).text_size(16).line_height("16px").child(label.toUpperCase())));
       // An update waiting: a square, blinking.
-      const ready = div().size(6).bg(ORANGE).loop("opacity", { from: 0.2, to: 1, period: 1200 });
+      const ready = div().size(6).bg(t.accent).loop("opacity", { from: 0.2, to: 1, period: 1200 });
       return v_flex().size_full().bg(t.chrome).border_t(2).border_color(t.border).px(8).pt(5).pb(8).gap(1)
         .when(collapsed, el => el.px(0).items_center())
         .child(row("settings", "settings", "Settings", false, () => run("app.settings"))

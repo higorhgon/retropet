@@ -107,7 +107,7 @@
                   },
                   "focus": {
                     "width": 2,
-                    "color": "#f0a04b"
+                    "color": "accent"
                   },
                   "radius": 0,
                   "gap": 8,
@@ -180,6 +180,5 @@
     12,
     16
   ],
-  "theme": "retropet",
   "preview": "layouts/retropet.png"
 }

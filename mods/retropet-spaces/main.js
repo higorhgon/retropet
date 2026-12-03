@@ -376,12 +376,12 @@ export default class Spaces extends View {
         .child(pixelHeading(t, {
           icon: `${ART}/${m ? "server" : "monitor"}.svg`,
           label: m ?? "This machine",
-          color: connected ? ORANGE : t.dim,
+          color: connected ? t.accent : t.dim,
           right: [
             div().flex_none().font_family(PX).text_size(16).line_height("16px").text_color(connected ? t.foreground : t.dim)
               .child(connected ? String(mine.length) : (machine?.state ?? "asleep").replace(/_/g, " ")),
             ...(connected ? [div().id(`machine-add-${m ?? "local"}`).flex_none().px(3).font_family(PX).text_size(16).line_height("16px").text_color(t.dim)
-              .hover(s => s.text_color(ORANGE))
+              .hover(s => s.text_color(t.accent))
               .on_click((_e, cx) => { cx.stop_propagation(); run("space.new", { machine: m ?? "" }); }).child("+")] : []),
           ],
         }));
@@ -419,7 +419,7 @@ export default class Spaces extends View {
     const fromIndex = this.pressed === null ? -1 : spaces().findIndex(s => s.id === this.pressed);
     const colors = shared("space.colors") ?? {};
     const color = colors[w.id] ?? "ansi6";
-    const fill = color.startsWith("#") ? color : (MARK[color] ?? t[color]);
+    const fill = color.startsWith("#") ? color : (t[color] ?? MARK[color]);
     return v_flex()
       .relative()
       .id(`space-${w.id}`)
@@ -429,8 +429,8 @@ export default class Spaces extends View {
       .flex_none()
       .justify_center()
       .border_l(3)
-      .border_color(on ? ORANGE : t.chrome + "00")
-      .when(on, (el) => el.bg(ORANGE + "1f"))
+      .border_color(on ? t.accent : t.chrome + "00")
+      .when(on, (el) => el.bg(t.accent + "1f"))
       .when(!on, (el) => el.hover((s) => s.bg(t.hover)))
       .when(this.pressed === w.id && this.over !== w.id, (el) => el.opacity(0.5))
       .when(this.pressed !== null && this.over === w.id && this.pressed !== w.id, (el) => el.child(
@@ -513,7 +513,7 @@ export default class Spaces extends View {
           .child(image(`${ART}/dither.svg`).w(14).h(12).flex_none())
           .child(div().font_family(PX).text_size(16).line_height("16px").text_color(t.dim).child("SPACES"))))
         .child(div().id("space-new").size(24).flex_none().flex().items_center().justify_center().font_family(PX).text_size(16)
-          .hover(s => s.text_color(ORANGE))
+          .hover(s => s.text_color(t.accent))
           .on_click(() => run("space.new")).child("+")))
       .child(v_flex().flex_1().min_h(0).px(collapsed ? 0 : 8).pb(14).overflow_y_scrollbar().mode("always")
         .on_mouse_up("left", (_e, cx) => { this.pressed = null; cx.notify(); })

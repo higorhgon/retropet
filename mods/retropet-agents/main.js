@@ -418,15 +418,16 @@ export default class Agents extends View {
       const name = full ? a.space_name || label(a) : more ?? (/^\d+$/.test(label(a)) ? a.program?.name || label(a) : label(a));
       // The retro layout's Digimon card: scene with the Digimon · status badge · name · detail.
       const mi = machine ? remoteNames.indexOf(machine) + 1 : 0;
-      const colors = MACHINE_COLORS;
+      const colors = [t.ansi1, t.accent, t.ansi6, t.ansi5, t.ansi4, t.ansi2];
       const col = colors[mi % colors.length];
-      const [fill, edge] = CARDS[mi % CARDS.length];
+      const [fill, edge] = [t.surface, t.border];
       const cwd = panes().find((p) => p.pane === a.pane)?.cwd;
       const title = a.space_name && a.space_name !== "~" ? a.space_name : (cwd ? cwd.replace(/\/+$/, "").split("/").pop() : "") || label(a);
       const word = { working: "WORKING", blocked: "NEEDS YOU", done: "DONE", idle: "IDLE" }[a.status] ?? "?";
       const tone = a.status === "idle" ? t.muted : t[a.status] ?? t.dim;
       // A tab number says nothing on a card: the program instead.
       const sub = (more && !/^\d+$/.test(more) ? more : a.program?.name) ?? "";
+      const agentIcon = icon(a.program, 13, tone);
       return h_flex()
         .id(`ag-${a.address}`)
         .mx(4)
@@ -437,9 +438,9 @@ export default class Agents extends View {
         .items_center()
         .bg(fill)
         .border(2)
-        .border_color(a.focused ? MACHINE_COLORS[1] : edge)
+        .border_color(a.focused ? t.accent : edge)
         .cursor_pointer()
-        .hover((el) => el.border_color(a.focused ? MACHINE_COLORS[1] : col))
+        .hover((el) => el.border_color(a.focused ? t.accent : col))
         .on_click(() => run("pane.focus", { pane: a.pane }))
         .on_mouse_down("right", (_e, cx) => {
           run("terminal.pin", { terminal: a.address, pinned: !a.pinned });
@@ -447,7 +448,7 @@ export default class Agents extends View {
         })
         .tooltip(a.pinned ? "Right-click: unpin" : "Right-click: pin to the top")
         // The scene: starry sky and striped floor (scene.svg); the Digimon stands on the floor.
-        .child(div().relative().w(92).h(92).flex_none().flex().items_end().justify_center().pb(8).bg("#1b1730").border(1).border_color(edge)
+        .child(div().relative().w(92).h(92).flex_none().flex().items_end().justify_center().pb(8).bg(t.background).border(1).border_color(edge)
           .child(image("mods/retropet-agents/scene.svg").absolute().top(0).left(0).w(90).h(90))
           .id(`digimon-${a.address}`)
           .on_click((_e, cx) => {
@@ -458,12 +459,14 @@ export default class Agents extends View {
           })
           .child(Date.now() - (this.poked[a.address] ?? 0) < POKE_MS ? hop(a.address, "poke") : a.status === "working" ? hop(a.address) : a.status === "blocked" ? call(a.address) : sprite(a.address, a.status === "idle" ? "sleep" : "idle"))
           .child(div().absolute().top(5).left(6).size(3).bg(col))
-          .when(a.status === "idle", (el) => el.child(div().absolute().top(4).right(4).size(14).border(1).border_color(t.muted).bg("#1b1730").font_family(PX).text_size(11).text_color(t.muted).flex().items_center().justify_center().child("z")))
-          .when(a.pinned, (el) => el.child(svg("mods/workspace-chrome/pin.svg").absolute().bottom(4).right(4).size(11).text_color(MACHINE_COLORS[1]))))
+          .when(a.status === "idle", (el) => el.child(div().absolute().top(4).right(4).size(14).border(1).border_color(t.muted).bg(t.background).font_family(PX).text_size(11).text_color(t.muted).flex().items_center().justify_center().child("z")))
+          .when(a.pinned, (el) => el.child(svg("mods/workspace-chrome/pin.svg").absolute().bottom(4).right(4).size(11).text_color(t.accent))))
         .child(v_flex().flex_1().min_w(0).gap(5)
-          .child(h_flex().child(div().px(5).py(1).border(1).border_color(tone).font_family(PX).text_size(13).text_color(tone)
-            .when(a.status === "working" || a.status === "blocked", (el) => el.loop("opacity", { from: 0.45, to: 1, period: 1100 }))
-            .child(word)))
+          .child(h_flex().items_center().gap(5)
+            .when(Boolean(agentIcon), (el) => el.child(div().size(22).flex_none().flex().items_center().justify_center().border(1).border_color(tone).child(agentIcon)))
+            .child(div().px(5).py(1).border(1).border_color(tone).font_family(PX).text_size(13).text_color(tone)
+              .when(a.status === "working" || a.status === "blocked", (el) => el.loop("opacity", { from: 0.45, to: 1, period: 1100 }))
+              .child(word)))
           .child(div().truncate().font_family(PX).text_size(19).font_bold().text_color(t.foreground).child(title))
           .when(Boolean(sub), (el) => el.child(div().truncate().font_family(PX).text_size(14).text_color(t.muted).child(sub)))
           .when(subs.length > 0, (el) => el.child(fold(a, subs))));
@@ -496,7 +499,7 @@ export default class Agents extends View {
         })
         .child(pixelHeading(t, {
           label: g.label,
-          color: g.status ? (t[g.status] ?? ORANGE) : g.id.startsWith("sec-") ? t.muted : ORANGE,
+          color: g.status ? (t[g.status] ?? t.accent) : g.id.startsWith("sec-") ? t.muted : t.accent,
           right: [div().flex_none().font_family(PX).text_size(16).line_height("16px").text_color(t.foreground)
             .child(open ? String(g.members.length) : `${g.members.length} ›`)],
         }));

@@ -76,7 +76,7 @@ export default class Tabs extends View {
         .when(i <= active, el => el.on_size_change((_size, cx) => { this.scroll.scroll_to_item(active); cx.notify(); }))
         // Square tabs. The prefix key armed (the prefix mod sets shared "prefix.armed"): the active
         // tab in herdr-pixel-layout's selected look, PREFIX outline and fill; its text stays.
-        .border(2).border_color(c.active ? (prefix ? PREFIX : t.border) : t.chrome).bg(c.active ? (prefix ? PREFIX + "1f" : t.raised) : t.chrome).text_color(c.active ? t.foreground : t.muted)
+        .border(2).border_color(c.active ? (prefix ? t.accent : t.border) : t.chrome).bg(c.active ? (prefix ? t.accent + "1f" : t.raised) : t.chrome).text_color(c.active ? t.foreground : t.muted)
         .hover(s => s.bg(t.hover))
         .on_mouse_down("left", (e, cx) => { cx.stop_propagation(); this.pressed = i; if (e.click_count === 2) run("tab.rename", { id: c.id }); })
         .on_mouse_up("left", () => {
@@ -103,8 +103,8 @@ export default class Tabs extends View {
       const on = panel && !panel.hidden && body?.active === id;
       return h_flex().id(`panel-${id}`).h(26).px(8).gap(6).flex_none().items_center()
         .font_family(PX).text_size(16).line_height("16px")
-        .border_2().border_color(on ? ORANGE : t.chrome + "00").bg(on ? ORANGE + "1f" : t.chrome).text_color(on ? t.foreground : t.muted)
-        .hover(s => s.text_color(ORANGE)).on_mouse_down("left", stop)
+        .border_2().border_color(on ? t.accent : t.chrome + "00").bg(on ? t.accent + "1f" : t.chrome).text_color(on ? t.foreground : t.muted)
+        .hover(s => s.text_color(t.accent)).on_mouse_down("left", stop)
         .on_click(() => {
           if (on) run("layout.hide", { id: "panel" });
           else { run("layout.select", { stack: "panel-body", child: id }); run("layout.show", { id: "panel" }); }

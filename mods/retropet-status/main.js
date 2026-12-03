@@ -35,7 +35,7 @@ export default class PixelStatus extends View {
     return h_flex().size_full().px(12).gap(10).items_center().bg(t.chrome).border_t(2).border_color(t.border)
       .child(h_flex().flex_none().gap(7).items_center()
         .child(image(`${ART}/${space?.machine ? "server" : "monitor"}.svg`).w(14).h(12).flex_none())
-        .child(text((space?.machine ?? "This machine").toUpperCase(), ORANGE)))
+        .child(text((space?.machine ?? "This machine").toUpperCase(), t.accent)))
       .when(Boolean(space?.branch), (el) => el.child(bar()).child(h_flex().flex_none().min_w(0).gap(6).items_center()
         .child(svg("mods/workspace-chrome/git-branch.svg").size(13).text_color(t.dim))
         .child(div().max_w(220).truncate().font_family(PX).text_size(16).line_height("16px").text_color(t.muted).child(space.branch))))
