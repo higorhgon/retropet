@@ -78,14 +78,6 @@ function displaySpaceName(name) {
   return name === name.toUpperCase() ? name.toLowerCase().replace(/\p{L}/u, (letter) => letter.toUpperCase()) : name;
 }
 
-function pixelHeading(t, { icon, label, color, font, retro, right = [] }) {
-  return h_flex().flex_1().min_w(0).gap(7).items_center()
-    .when(Boolean(icon), el => el.child(image(icon).w(14).h(12).flex_none()))
-    .child(div().flex_none().max_w(150).truncate().font_family(font).text_size(retro ? 16 : 11.5).line_height("16px").text_color(color).child(label))
-    .child(div().flex_1().min_w(8).h(1).bg(color + "66"))
-    .children(right);
-}
-
 // The agent's icon from the app's program table: a one-color glyph or a picture.
 function icon(p, size, color) {
   if (!p?.icon) return null;
@@ -479,36 +471,37 @@ export default class Agents extends View {
       else groups.push({ id, label: byPriority ? SECTION[r] : a.space_name || "", status: byPriority ? SECTION_STATUS[r] : null, members: [a] });
     }
 
-    // A group's header; it folds the group. Folded, it says how many and the most urgent state.
+    // Clicking the heading folds its group. Idle remembers its choice.
     const idleSection = `sec-${RANK.idle}`;
     const groupOpen = (id) => id === idleSection ? this.idleOpen : !this.folded.has(id);
     const header = (g) => {
       const open = groupOpen(g.id);
+      const idle = g.id === idleSection;
+      const label = retro ? g.label.toUpperCase() : g.id.startsWith("sp-") ? displaySpaceName(g.label) : g.label;
       return h_flex()
         .id(g.id)
         .px(retro ? 4 : 8)
         .h(retro ? 28 : 26)
+        .gap(7)
         .flex_none()
         .items_center()
+        .font_family(font)
+        .text_size(retro ? 16 : 11.5)
+        .rounded(retro ? 0 : 7)
+        .hover(s => s.bg(t.hover))
         .cursor_pointer()
         .on_click((_e, cx) => {
-          if (g.id === idleSection) {
+          if (idle) {
             this.idleOpen = !open;
             localStorage.setItem("idle.open", String(this.idleOpen));
           } else if (open) this.folded.add(g.id);
           else this.folded.delete(g.id);
           cx.notify();
         })
-        .child(pixelHeading(t, {
-          font,
-          retro,
-          label: retro ? g.label.toUpperCase() : g.id.startsWith("sp-") ? displaySpaceName(g.label) : g.label,
-          color: g.status ? (t[g.status] ?? t.accent) : g.id.startsWith("sec-") ? t.muted : t.accent,
-          right: [
-            div().flex_none().font_family(font).text_size(retro ? 16 : 11.5).text_color(t.dim).child(String(g.members.length)),
-            svg(`mods/workspace-chrome/chevron-${open ? "down" : "right"}.svg`).size(12).flex_none().text_color(t.dim),
-          ],
-        }));
+        .child(div().min_w(0).truncate().font_medium().text_color(idle ? t.muted : t[g.status] ?? t.dim).child(label))
+        .when(byPriority || !open, el => el.child(div().flex_none().text_color(t.dim).child(String(g.members.length))))
+        .child(div().flex_1())
+        .when(!open || idle, el => el.child(svg(`mods/workspace-chrome/chevron-${open ? "down" : "right"}.svg`).size(13).flex_none().text_color(t.dim)));
     };
     const rows = collapsed
       ? list.flatMap(withKids)
