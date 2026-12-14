@@ -19,7 +19,7 @@ Left to right, the regions of Herdr's `main` layout.
    - header: the dithered square, agent count and sort button;
    - group headings by status (Working, Idle, Done, Needs you) or by space. Idle starts folded and remembers clicks;
    - one **Digimon card** per agent: 2px border, 6px padding, 10px gap, fill and border per machine (this computer `#2a1f3d`/`#5b3f80`, then `#1f2438`/`#3b4466`, `#1b2e33`/`#2f5a5e`, `#2d2238`/`#5e4a7a`), `#f5a524` border when focused.
-     - Left: a 92×92 box (1px machine border) with the scene `scene.svg`: a 45×45 grid of 2px pixels, sky `#1b1730` with ten `#d8d2ff` stars and an 8-row floor of diagonal 2px stripes in `#2a3550` / `#22304a`. The Digimon stands on the floor, bottom-aligned 8px up. A 3px machine-color dot sits top-left; idle adds a boxed `z` top-right; a pinned agent shows a pin bottom-right.
+     - Left: a 74×74 box (1px machine border) with the 45×45 pixel scene `scene.svg`. The Digimon stands on the striped floor, 6px above the bottom border. A 3px machine-color dot sits top-left; idle adds a boxed `z` top-right; a pinned agent shows a pin bottom-right.
      - Beside the scene: program icon, space name in bold, tab title, then a labeled status and elapsed time. The details move below the scene when the sidebar is narrow.
 4. **Footer** (32px, `retropet-chrome` `{footer: true}`): a menu for switching and managing machines, plus Settings.
 
@@ -42,7 +42,7 @@ Theme `retropet` (layout-owned): terminal background `#1e1f2e`, foreground `#d4d
   - `blocked`: idle and call frames swap every 500ms, bottom-aligned;
   - `done`: the idle frame, still.
 - **Click the Digimon** (it hates being poked): for 3s it hops in its poke frame, cross, then goes back to its state's pose. A click elsewhere on the card focuses the agent's pane; right-click pins or unpins it.
-- **Size**: one sprite pixel is the entry's `px` if set (Koromon, Tsunomon 4.5; Terriermon, Lopmon 3.6), else 4px if any frame is wider or taller than 12 pixels, else 5px. The same in every frame.
+- **Size**: the sprite scales with the scene. It uses the entry's `px` if set, otherwise a base of 4px for sprites larger than 12 pixels in either direction and 5px for smaller sprites. Every frame of a Digimon uses the same scale.
 - **Prefix**: `Ctrl+B` / `Ctrl+Space` open `retropet-prefix`, an invisible 1×1 popup that sets shared `"prefix.armed"`; `retropet-tabs` then draws the active tab with a 2px `#f0a04b` outline and `#f0a04b1f` fill. The next key runs its action from `bindings.json` (same format as `keys.json`) and disarms; the prefix again sends it to the terminal (`hc keys`); Esc or an unknown key cancels. `b` runs `retropet-sidebar-fold` (rail ↔ last width), `f` and `Shift+G` toggle the Files and Changes panels.
 - Spaces, sub-agents, sorting, pinning and machine reconnects behave as in Herdr's own mods.
 

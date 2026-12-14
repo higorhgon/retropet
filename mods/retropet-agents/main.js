@@ -70,6 +70,9 @@ function duration(ms) {
 
 // Pixel look (fonts ship in mods/retropet-spaces/fonts).
 const PX = "PxPlus IBM VGA 8x16";
+const SCENE_SIZE = 74;
+const SCENE_IMAGE_SIZE = SCENE_SIZE - 2;
+const SPRITE_SCALE = SCENE_IMAGE_SIZE / 90;
 const ORANGE = "#f0a04b";
 const ART = "mods/retropet-agents/art";
 const SCENES = new Set(["idle", "working", "done", "blocked"]);
@@ -105,9 +108,16 @@ function digimon(key, frame = "idle") {
   const a = cols.indexOf(true), b = cols.lastIndexOf(true);
   return { colors: d.colors, rows: rows.map((r) => r.slice(a, b + 1)) };
 }
-// Size of one sprite pixel, the same in every frame of a Digimon: its own px if digimon.js gives
-// one, else 4 px if any frame is more than 12 pixels across or tall, else 5.
-const cell = (key) => pick(key).px ?? (Math.max(...["idle", "sleep", "call", "poke"].map((f) => { const d = digimon(key, f); return Math.max(d.rows.length, d.rows[0].length); })) > 12 ? 4 : 5);
+// Scale the original sprite size with the scene and keep the same size across every frame.
+function cell(key) {
+  const preferred = pick(key).px;
+  if (preferred != null) return preferred * SPRITE_SCALE;
+  const largest = Math.max(...["idle", "sleep", "call", "poke"].map((frame) => {
+    const { rows } = digimon(key, frame);
+    return Math.max(rows.length, rows[0].length);
+  }));
+  return (largest > 12 ? 4 : 5) * SPRITE_SCALE;
+}
 function sprite(key, frame = "idle") {
   const d = digimon(key, frame), px = cell(key);
   return v_flex().flex_none().children(d.rows.map((r) => h_flex().children(r.split("").map((c) => div().size(px).when(c !== ".", (el) => el.bg(d.colors[c]))))));
@@ -294,7 +304,7 @@ export default class Agents extends View {
     const sidebarWidth = find(layout(), "sidebar")?.size?.px ?? 268;
     // The rail still follows the actual sidebar width when dragged.
     const collapsed = sidebarWidth < 160;
-    const stackedCard = sidebarWidth < 216;
+    const stackedCard = sidebarWidth < SCENE_SIZE + 124;
     const sort = sortOf();
     let list = agents();
     const total = list.length;
@@ -431,8 +441,8 @@ export default class Agents extends View {
         })
         .tooltip(a.pinned ? "Right-click: unpin" : "Right-click: pin to the top")
         // The scene: starry sky and striped floor (scene.svg); the Digimon stands on the floor.
-        .child(div().relative().w(92).h(92).flex_none().flex().items_end().justify_center().pb(8).bg(t.background).border(1).border_color(edge)
-          .child(image("mods/retropet-agents/scene.svg").absolute().top(0).left(0).w(90).h(90))
+        .child(div().relative().size(SCENE_SIZE).flex_none().flex().items_end().justify_center().pb(6).bg(t.background).border(1).border_color(edge)
+          .child(image("mods/retropet-agents/scene.svg").absolute().top(0).left(0).size(SCENE_IMAGE_SIZE))
           .id(`digimon-${a.address}`)
           .on_click((_e, cx) => {
             cx.stop_propagation();
