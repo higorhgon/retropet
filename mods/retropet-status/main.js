@@ -11,7 +11,7 @@ const PX = "PxPlus IBM VGA 8x16";
 const ORANGE = "#f0a04b";
 const ART = "mods/retropet-status/art";
 // Most urgent first; each shows only when some agent is in it.
-const STATES = [["blocked", "NEEDS YOU"], ["working", "BUSY"], ["done", "DONE"], ["idle", "IDLE"]];
+const STATES = [["blocked", "needs you"], ["working", "busy"], ["done", "done"], ["idle", "idle"]];
 
 export default class PixelStatus extends View {
   // The palette key as actually bound, not a hardcoded one; without a
@@ -25,23 +25,25 @@ export default class PixelStatus extends View {
   }
 
   render() {
-    const font = layoutOptions().layout_font === "default" ? settings().ui_font_family : PX;
+    const retro = layoutOptions().layout_font !== "default";
+    const font = retro ? PX : settings().ui_font_family;
     const t = theme();
     const space = spaces().find((s) => s.active);
     const list = agents();
-    const text = (s, color = t.muted) => div().flex_none().font_family(font).text_size(16).line_height("16px").text_color(color).child(s);
+    const text = (s, color = t.muted) => div().flex_none().font_family(font).text_size(16).line_height("16px").text_color(color)
+      .child(retro ? s.toUpperCase() : s);
     const bar = () => text("│", t.border);
     const counts = STATES.map(([s, word]) => [s, word, list.filter((a) => a.status === s).length]).filter(([, , n]) => n > 0);
     const key = this.keycap();
     return h_flex().size_full().px(12).gap(10).items_center().bg(t.chrome).border_t(2).border_color(t.border)
       .child(h_flex().flex_none().gap(7).items_center()
         .child(image(`${ART}/${space?.machine ? "server" : "monitor"}.svg`).w(14).h(12).flex_none())
-        .child(text((space?.machine ?? "This machine").toUpperCase(), t.accent)))
+        .child(text(space?.machine ?? "This machine", t.accent)))
       .when(Boolean(space?.branch), (el) => el.child(bar()).child(h_flex().flex_none().min_w(0).gap(6).items_center()
         .child(svg("mods/workspace-chrome/git-branch.svg").size(13).text_color(t.dim))
         .child(div().max_w(220).truncate().font_family(font).text_size(16).line_height("16px").text_color(t.muted).child(space.branch))))
       .child(bar())
-      .child(text(`${list.length} AGENT${list.length === 1 ? "" : "S"}`))
+      .child(text(`${list.length} agent${list.length === 1 ? "" : "s"}`))
       .children(counts.map(([s, word, n]) => h_flex().flex_none().gap(5).items_center()
         .child(div().size(6).flex_none().bg(t[s] ?? t.dim)
           .when(s === "working", (el) => el.loop("opacity", { from: 0.15, to: 1, period: 900 })))
@@ -55,6 +57,6 @@ export default class PixelStatus extends View {
           .when(/^[\x20-\x7e]*$/.test(key), (k) => k.font_family(font).text_size(14).line_height("14px"))
           .when(!/^[\x20-\x7e]*$/.test(key), (k) => k.text_size(11))
           .text_color(t.muted).child(key)))
-        .child(text("COMMANDS", t.dim)));
+        .child(text("Commands", t.dim)));
   }
 }

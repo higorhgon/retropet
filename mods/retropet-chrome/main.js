@@ -26,7 +26,8 @@ export default class WorkspaceChrome extends View {
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(action).child(label);
   }
   render() {
-    const font = layoutOptions().layout_font === "default" ? settings().ui_font_family : PX;
+    const retro = layoutOptions().layout_font !== "default";
+    const font = retro ? PX : settings().ui_font_family;
     const t = theme();
     const collapsed = narrow();
     if (props()?.footer) {
@@ -36,7 +37,7 @@ export default class WorkspaceChrome extends View {
         .when(collapsed, el => el.relative().w(32).px(0).border_l(0).justify_center().tooltip(label))
         .text_color(dim ? t.dim : t.muted).hover(s => s.border_color(t.accent).bg(t.accent + "1f").text_color(t.accent)).cursor_pointer()
         .on_click(action).child(svg(`mods/retropet-chrome/${icon}.svg`).size(14))
-        .when(!collapsed, el => el.child(div().font_family(font).text_size(16).line_height("16px").child(label.toUpperCase())));
+        .when(!collapsed, el => el.child(div().font_family(font).text_size(16).line_height("16px").child(retro ? label.toUpperCase() : label)));
       // An update waiting: a square, blinking.
       const ready = div().size(6).bg(t.accent).loop("opacity", { from: 0.2, to: 1, period: 1200 });
       return v_flex().size_full().bg(t.chrome).border_t(2).border_color(t.border).px(8).pt(5).pb(8).gap(1)

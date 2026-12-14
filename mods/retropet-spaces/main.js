@@ -46,6 +46,10 @@ const ART = "mods/retropet-spaces/art";
 
 // Keep leading emoji intact, including joined emoji and flags.
 const EMOJI = /^(?:[#*0-9]\uFE0F?\u20E3|\p{Regional_Indicator}{2}|(?:\p{Emoji_Presentation}|(?=[\u{1F000}-\u{1FFFF}])\p{Extended_Pictographic}|\p{Extended_Pictographic}(?=\uFE0F)|\p{Emoji_Modifier_Base}(?=\p{Emoji_Modifier}))\uFE0F?[\p{Emoji_Modifier}\u{E0020}-\u{E007F}]*(?:\u200D\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?)*)(?![\p{Grapheme_Extend}\p{Emoji_Modifier}\u200D])/u;
+function displaySpaceName(name) {
+  return name === name.toUpperCase() ? name.toLowerCase().replace(/\p{L}/u, (letter) => letter.toUpperCase()) : name;
+}
+
 function spaceMark(t, space, letter, font) {
   const color = shared("space.colors")?.[space.id] ?? "ansi6";
   const custom = /^#[0-9a-f]{6}$/i.test(color);
@@ -60,10 +64,11 @@ function spaceMark(t, space, letter, font) {
 }
 
 // A heading: icon, LABEL, a rule to the edge, then whatever goes on the right.
-export function pixelHeading(t, { icon, label, color, font = PX, right = [] }) {
+export function pixelHeading(t, { icon, label, color, font = PX, retro = true, right = [] }) {
   return h_flex().flex_1().min_w(0).gap(7).items_center()
     .when(Boolean(icon), el => el.child(image(icon).w(14).h(12).flex_none()))
-    .child(div().flex_none().max_w(150).truncate().font_family(font).text_size(16).line_height("16px").text_color(color).child(label.toUpperCase()))
+    .child(div().flex_none().max_w(150).truncate().font_family(font).text_size(16).line_height("16px").text_color(color)
+      .child(retro ? label.toUpperCase() : displaySpaceName(label)))
     .child(div().flex_1().min_w(8).h(1).bg(color + "66"))
     .children(right);
 }
@@ -328,9 +333,9 @@ export default class Spaces extends View {
   }
 
   // The rows, under a header per machine once one isn't this computer.
-  grouped(t, collapsed, font) {
+  grouped(t, collapsed, font, retro) {
     const rows = this.ordered();
-    const draw = (r) => (collapsed ? this.compact(r, t, font) : this.row(r, t, font));
+    const draw = (r) => (collapsed ? this.compact(r, t, font, retro) : this.row(r, t, font, retro));
     const remote = [...new Set([...rows.map(r => r.w.machine).filter(Boolean), ...this.machines.map(m => m.name), ...Object.keys(this.reconnecting)])].sort();
     const loading = m => {
       const layout = machines().find(k => k.name === m)?.layout;
@@ -359,7 +364,7 @@ export default class Spaces extends View {
         })
         .when(!collapsed, el => el.child(icon))
         .when(collapsed, el => el.child(div().relative().flex_none().child(icon).when(Boolean(m), el => el.child(badge))))
-        .when(!collapsed, el => el.child(div().flex_1().truncate().child(m ?? "This computer"))
+        .when(!collapsed, el => el.child(div().flex_1().truncate().child(retro ? (m ?? "This computer") : displaySpaceName(m ?? "This computer")))
           .when(!connected && !rebuilt, el => el.child(div().flex_none().child((machine?.state ?? "asleep").replace(/_/g, " "))))
           .when(rebuilt, el => el.child(h_flex().flex_none().gap(3).items_center()
             .child(div().max_w(140).truncate().child(repair?.error || "rebuilt ·"))
@@ -390,6 +395,7 @@ export default class Spaces extends View {
         })
         .child(pixelHeading(t, {
           font,
+          retro,
           icon: `${ART}/${m ? "server" : "monitor"}.svg`,
           label: m ?? "This machine",
           color: connected ? t.accent : t.dim,
@@ -430,7 +436,7 @@ export default class Spaces extends View {
       .when(g.behind > 0, (el) => el.child(div().flex_none().text_color(t.ansi1).child(`\u2193${g.behind}`)));
   }
 
-  row({ w, i, g, tree }, t, font) {
+  row({ w, i, g, tree }, t, font, retro) {
     const on = w.active;
     const fromIndex = this.pressed === null ? -1 : spaces().findIndex(s => s.id === this.pressed);
     const letter = layoutOptions().space_marks === "letter";
@@ -483,13 +489,13 @@ export default class Spaces extends View {
           .when(Boolean(tree), el => el.pl(22).child(svg("mods/workspace-chrome/branch.svg").size(13).text_color(t.dim)))
           .when(!tree || letter, el => el.child(spaceMark(t, w, letter, font)))
           .child(div().flex_shrink(0).max_w(140).truncate().font_family(font).text_size(16).line_height("16px")
-            .text_color(on ? t.foreground : t.muted).child(w.name))
+            .text_color(on ? t.foreground : t.muted).child(retro ? w.name : displaySpaceName(w.name)))
           .when(w.status === "blocked" || w.status === "done", el => el.child(div().flex_none().font_family(font).text_size(16).text_color(tone(t, w.status)).child(w.status === "blocked" ? "!" : "*")))
           .child(g ? this.gitTail(g, tree, w.name, t, font) : div().flex_1()),
       );
   }
 
-  compact({ w }, t, font) {
+  compact({ w }, t, font, retro) {
     const letter = layoutOptions().space_marks === "letter";
     return railCell(h_flex()
       .id(`space-${w.id}`)
@@ -502,13 +508,14 @@ export default class Spaces extends View {
       .when(w.active, (el) => el.bg(t.selected))
       .when(!w.active, (el) => el.hover((s) => s.bg(t.hover)))
       .on_click(() => run("space.select", { id: w.id }))
-      .tooltip(w.name)
+      .tooltip(retro ? w.name : displaySpaceName(w.name))
       .child(spaceMark(t, w, letter, font))
       .child(div().absolute().right(5).text_color(tone(t, w.status)).child(glyph(w.status))));
   }
 
   render() {
-    const font = layoutOptions().layout_font === "default" ? settings().ui_font_family : PX;
+    const retro = layoutOptions().layout_font !== "default";
+    const font = retro ? PX : settings().ui_font_family;
     const t = theme();
     const collapsed = narrow();
     const palette = ["ansi6", "ansi3", "ansi4", "ansi5", "ansi2", "ansi1"];
@@ -528,12 +535,12 @@ export default class Spaces extends View {
         .when(collapsed, el => el.pl(0).pr(0).justify_center())
         .when(!collapsed, el => el.child(h_flex().gap(8).items_center()
           .child(image(`${ART}/dither.svg`).w(14).h(12).flex_none())
-          .child(div().font_family(font).text_size(16).line_height("16px").text_color(t.dim).child("SPACES"))))
+          .child(div().font_family(font).text_size(16).line_height("16px").text_color(t.dim).child(retro ? "SPACES" : "Spaces"))))
         .child(div().id("space-new").size(24).flex_none().flex().items_center().justify_center().font_family(font).text_size(16)
           .hover(s => s.text_color(t.accent))
           .on_click(() => run("space.new")).child("+")))
       .child(v_flex().flex_1().min_h(0).px(collapsed ? 0 : 8).pb(14).overflow_y_scrollbar().mode("always")
         .on_mouse_up("left", (_e, cx) => { this.pressed = null; cx.notify(); })
-        .children(this.grouped(t, collapsed, font)));
+        .children(this.grouped(t, collapsed, font, retro)));
   }
 }

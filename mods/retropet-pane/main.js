@@ -14,7 +14,7 @@ import { panes, props, run, theme, home, settings, layoutOptions } from "herdr";
 const PX = "PxPlus IBM VGA 8x16";
 const PXS = "Pixelated MS Sans Serif";
 const ORANGE = "#f0a04b";
-const BADGE = { working: "BUSY", blocked: "NEEDS YOU", done: "DONE", idle: "IDLE" };
+const BADGE = { working: "Busy", blocked: "Needs you", done: "Done", idle: "Idle" };
 
 function icon(p, size, color) {
   if (!p?.icon) return null;
@@ -50,7 +50,9 @@ export default class Pane extends View {
   }
 
   render(cx) {
-    const interfaceFont = layoutOptions().layout_font === "default" ? settings().ui_font_family : null;
+    const retro = layoutOptions().layout_font !== "default";
+    const interfaceFont = retro ? null : settings().ui_font_family;
+    const labelCase = (label) => retro ? label.toUpperCase() : label;
     const t = theme();
     const p = this.me();
     if (!p) return div();
@@ -72,10 +74,10 @@ export default class Pane extends View {
       .when(Boolean(pic), (el) => el.child(pic))
       .child(div().size(6).flex_none().bg(p.focused ? t.accent : t.border))
       .child(div().flex_none().truncate().max_w(260).font_family(interfaceFont ?? PX).text_size(16).line_height("16px")
-        .text_color(p.focused ? t.accent : t.muted).child(name.toUpperCase()))
+        .text_color(p.focused ? t.accent : t.muted).child(labelCase(name)))
       .child(div().flex_1().truncate().font_family(interfaceFont ?? PXS).text_size(11).text_color(t.dim).child(folder(p.cwd)))
       .when(Boolean(st), el => el.child(div().flex_none().px(4).h(15).flex().items_center().border_1().border_color(t[st] ?? t.dim)
-        .font_family(interfaceFont ?? PXS).font_weight(700).text_size(11).text_color(t[st] ?? t.dim).child(BADGE[st] ?? st.toUpperCase())))
+        .font_family(interfaceFont ?? PXS).font_weight(700).text_size(11).text_color(t[st] ?? t.dim).child(labelCase(BADGE[st] ?? st))))
       .when(this.hovered, el => el
         .child(this.button(t, `ph-r-${pane}`, "split-right", "pane.split", { direction: "right", pane }))
         .child(this.button(t, `ph-d-${pane}`, "split-down", "pane.split", { direction: "down", pane }))

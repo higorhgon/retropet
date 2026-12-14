@@ -76,11 +76,15 @@ const PX = "PxPlus IBM VGA 8x16";
 const ORANGE = "#f0a04b";
 const ART = "mods/retropet-agents/art";
 const SCENES = new Set(["idle", "working", "done", "blocked"]);
-const BADGE = { idle: "IDLE", working: "BUSY", done: "DONE", blocked: "NEEDS YOU" };
+const BADGE = { idle: "Idle", working: "Working", done: "Done", blocked: "Needs you" };
+function displaySpaceName(name) {
+  return name === name.toUpperCase() ? name.toLowerCase().replace(/\p{L}/u, (letter) => letter.toUpperCase()) : name;
+}
+
 function pixelHeading(t, { icon, label, color, font, right = [] }) {
   return h_flex().flex_1().min_w(0).gap(7).items_center()
     .when(Boolean(icon), el => el.child(image(icon).w(14).h(12).flex_none()))
-    .child(div().flex_none().max_w(150).truncate().font_family(font).text_size(16).line_height("16px").text_color(color).child(label.toUpperCase()))
+    .child(div().flex_none().max_w(150).truncate().font_family(font).text_size(16).line_height("16px").text_color(color).child(label))
     .child(div().flex_1().min_w(8).h(1).bg(color + "66"))
     .children(right);
 }
@@ -292,7 +296,9 @@ export default class Agents extends View {
   }
 
   render(cx) {
-    const font = layoutOptions().layout_font === "default" ? settings().ui_font_family : PX;
+    const retro = layoutOptions().layout_font !== "default";
+    const font = retro ? PX : settings().ui_font_family;
+    const labelCase = (label) => retro ? label.toUpperCase() : label;
     const t = theme();
     if (props()?.sortMenu) return this.sortMenu(t);
     const collapsed = narrow();
@@ -424,8 +430,11 @@ export default class Agents extends View {
       const col = colors[mi % colors.length];
       const [fill, edge] = [t.surface, t.border];
       const cwd = panes().find((p) => p.pane === a.pane)?.cwd;
-      const title = a.space_name && a.space_name !== "~" ? a.space_name : (cwd ? cwd.replace(/\/+$/, "").split("/").pop() : "") || label(a);
-      const word = { working: "WORKING", blocked: "NEEDS YOU", done: "DONE", idle: "IDLE" }[a.status] ?? "?";
+      const spaceName = a.space_name;
+      const title = spaceName && spaceName !== "~"
+        ? (retro ? spaceName : displaySpaceName(spaceName))
+        : (cwd ? cwd.replace(/\/+$/, "").split("/").pop() : "") || label(a);
+      const word = labelCase(BADGE[a.status] ?? "?");
       const tone = a.status === "idle" ? t.muted : t[a.status] ?? t.dim;
       // A tab number says nothing on a card: the program instead.
       const sub = (more && !/^\d+$/.test(more) ? more : a.program?.name) ?? "";
@@ -501,7 +510,7 @@ export default class Agents extends View {
         })
         .child(pixelHeading(t, {
           font,
-          label: g.label,
+          label: retro ? g.label.toUpperCase() : g.id.startsWith("sp-") ? displaySpaceName(g.label) : g.label,
           color: g.status ? (t[g.status] ?? t.accent) : g.id.startsWith("sec-") ? t.muted : t.accent,
           right: [div().flex_none().font_family(font).text_size(16).line_height("16px").text_color(t.foreground)
             .child(open ? String(g.members.length) : `${g.members.length} ›`)],
@@ -530,10 +539,10 @@ export default class Agents extends View {
             .justify_between()
             .child(h_flex().gap(8).items_center()
               .child(image(`${ART}/dither.svg`).w(14).h(12).flex_none())
-              .child(div().font_family(font).text_size(16).line_height("16px").text_color(t.dim).child("AGENTS")))
+              .child(div().font_family(font).text_size(16).line_height("16px").text_color(t.dim).child(labelCase("Agents"))))
             .child(div().flex_1())
             .child(div().mr(10).font_family(font).text_size(16).line_height("16px").text_color(list.some((a) => a.status === "working") ? t.working : t.dim)
-              .child(`${list.filter((a) => a.status === "working").length} BUSY`))
+              .child(labelCase(`${list.filter((a) => a.status === "working").length} busy`)))
             .child(
               div()
                 .id("ag-sort")
