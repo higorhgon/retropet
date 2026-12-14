@@ -17,9 +17,6 @@ function find(node, id) {
   return null;
 }
 
-// The sidebar's rail goes by its width, not a flag: dragging its edge narrows it too.
-const narrow = () => (find(layout(), "sidebar")?.size?.px ?? Infinity) < 160;
-
 function helperChoices() {
   try {
     const choices = JSON.parse(localStorage.getItem("helpers.folded") ?? "{}");
@@ -302,7 +299,10 @@ export default class Agents extends View {
     const labelCase = (label) => retro ? label.toUpperCase() : label;
     const t = theme();
     if (props()?.sortMenu) return this.sortMenu(t);
-    const collapsed = narrow();
+    const sidebarWidth = find(layout(), "sidebar")?.size?.px ?? 268;
+    // The rail still follows the actual sidebar width when dragged.
+    const collapsed = sidebarWidth < 160;
+    const stackedCard = sidebarWidth < 216;
     const sort = sortOf();
     let list = agents();
     const total = list.length;
@@ -404,7 +404,7 @@ export default class Agents extends View {
           .child(h_flex().w(14).flex_none().items_center().justify_center().child(this.status(t, a, true)));
       }
       const elapsed = duration(now - (a.since ?? this.since(a)));
-      // The retro layout's Digimon card: scene with the Digimon · status badge · name · detail.
+      // The card's scene follows the machine color; the status is announced in text.
       const mi = machine ? remoteNames.indexOf(machine) + 1 : 0;
       const colors = [t.ansi1, t.accent, t.ansi6, t.ansi5, t.ansi4, t.ansi2];
       const col = colors[mi % colors.length];
@@ -418,13 +418,13 @@ export default class Agents extends View {
       const tone = a.status === "idle" ? t.muted : t[a.status] ?? t.dim;
       // A tab number says nothing on a card: the program instead.
       const sub = (more && !/^\d+$/.test(more) ? more : a.program?.name) ?? "";
-      const agentIcon = icon(a.program, 13, tone);
-      return h_flex()
+      const agentIcon = icon(a.program, 14, t.muted);
+      return (stackedCard ? v_flex() : h_flex())
         .id(`ag-${a.address}`)
         .mx(4)
         .my(4)
         .p(6)
-        .gap(10)
+        .gap(8)
         .flex_none()
         .items_center()
         .bg(fill)
@@ -452,16 +452,20 @@ export default class Agents extends View {
           .child(div().absolute().top(5).left(6).size(3).bg(col))
           .when(a.status === "idle", (el) => el.child(div().absolute().top(4).right(4).size(14).border(1).border_color(t.muted).bg(t.background).font_family(font).text_size(11).text_color(t.muted).flex().items_center().justify_center().child("z")))
           .when(a.pinned, (el) => el.child(svg("mods/workspace-chrome/pin.svg").absolute().bottom(4).right(4).size(11).text_color(t.accent))))
-        .child(v_flex().flex_1().min_w(0).gap(5)
-          .child(h_flex().items_stretch().gap(5)
-            .when(a.status === "working" || a.status === "blocked", (el) => el.loop("opacity", { from: 0.45, to: 1, period: 1100 }))
-            .when(Boolean(agentIcon), (el) => el.child(div().px(5).flex_none().flex().items_center().justify_center().border(1).border_color(tone).child(agentIcon)))
-            .child(div().px(5).py(1).border(1).border_color(tone).font_family(font).text_size(retro ? 13 : 10.5).text_color(tone)
-              .child(word)))
-          .child(div().truncate().font_family(font).text_size(retro ? 19 : 13).font_bold().text_color(t.foreground).child(title))
-          .child(h_flex().min_w(0).gap(5).items_center().font_family(font).text_size(retro ? 14 : 11.5)
-            .child(div().flex_1().min_w(0).truncate().text_color(t.muted).child(sub))
-            .child(div().flex_none().text_color(t.dim).tooltip("Time in this state").child(elapsed)))
+        .child(v_flex().min_w(0).gap(4).font_family(font)
+          .when(stackedCard, (el) => el.w_full())
+          .when(!stackedCard, (el) => el.flex_1())
+          .child(h_flex().min_w(0).gap(6).items_center()
+            .when(Boolean(agentIcon), (el) => el.child(div().flex_none().tooltip(a.program.name).child(agentIcon)))
+            .child(div().flex_1().min_w(0).truncate().text_size(retro ? 19 : 13).font_bold().text_color(t.foreground)
+              .tooltip(title).child(title)))
+          .when(Boolean(sub), (el) => el.child(div().min_w(0).truncate().text_size(retro ? 14 : 11.5).text_color(t.muted)
+            .tooltip(sub).child(sub)))
+          .child(h_flex().min_w(0).gap(6).items_center().justify_between().text_size(retro ? 13 : 11.5)
+            .child(h_flex().min_w(0).h(18).px(5).gap(4).items_center().rounded(retro ? 0 : 4).bg(t.raised).tooltip(word)
+              .child(div().size(5).rounded(retro ? 0 : 3).flex_none().bg(tone))
+              .child(div().min_w(0).truncate().text_color(t.foreground).child(word)))
+            .child(div().flex_none().text_color(t.muted).tooltip("Time in this state").child(elapsed)))
           .when(subs.length > 0, (el) => el.child(fold(a, subs, folded, forced))));
     };
 

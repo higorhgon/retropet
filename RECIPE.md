@@ -20,7 +20,7 @@ Left to right, the regions of Herdr's `main` layout.
    - group headings by status (Working, Idle, Done, Needs you) or by space. Idle starts folded and remembers clicks;
    - one **Digimon card** per agent: 2px border, 6px padding, 10px gap, fill and border per machine (this computer `#2a1f3d`/`#5b3f80`, then `#1f2438`/`#3b4466`, `#1b2e33`/`#2f5a5e`, `#2d2238`/`#5e4a7a`), `#f5a524` border when focused.
      - Left: a 92×92 box (1px machine border) with the scene `scene.svg`: a 45×45 grid of 2px pixels, sky `#1b1730` with ten `#d8d2ff` stars and an 8-row floor of diagonal 2px stripes in `#2a3550` / `#22304a`. The Digimon stands on the floor, bottom-aligned 8px up. A 3px machine-color dot sits top-left; idle adds a boxed `z` top-right; a pinned agent shows a pin bottom-right.
-     - Right: the status badge (`WORKING`, `NEEDS YOU`, `DONE`, `IDLE`) in VGA 13px with a 1px border in the status color (idle in `muted`), the space name in VGA 19px bold, and the tab's title or the program in VGA 14px, `muted`.
+     - Beside the scene: program icon, space name in bold, tab title, then a labeled status and elapsed time. The details move below the scene when the sidebar is narrow.
 4. **Footer** (32px, `retropet-chrome` `{footer: true}`): a menu for switching and managing machines, plus Settings.
 
 **Tab bar** (42px, `retropet-tabs`): square tabs (no rounding) with a 2px border, the active one `raised` with a `border` outline. `FILES` and `CHANGES` on the right in VGA 16px, upper case, with an orange 2px outline and `#f0a04b1f` fill when that panel is open.
