@@ -6,7 +6,7 @@
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex, Scrollbar } from "gpui-base";
 import { DIGIMON } from "./digimon.js";
-import { agents, terminals, panes, focused, spaces, machines, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, layout, layoutOptions } from "herdr";
+import { agents, terminals, panes, focused, spaces, machines, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, layout, layoutOptions, settings } from "herdr";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -73,15 +73,14 @@ function duration(ms) {
 
 // Pixel look (fonts ship in mods/retropet-spaces/fonts).
 const PX = "PxPlus IBM VGA 8x16";
-const PXS = "Pixelated MS Sans Serif";
 const ORANGE = "#f0a04b";
 const ART = "mods/retropet-agents/art";
 const SCENES = new Set(["idle", "working", "done", "blocked"]);
 const BADGE = { idle: "IDLE", working: "BUSY", done: "DONE", blocked: "NEEDS YOU" };
-function pixelHeading(t, { icon, label, color, right = [] }) {
+function pixelHeading(t, { icon, label, color, font, right = [] }) {
   return h_flex().flex_1().min_w(0).gap(7).items_center()
     .when(Boolean(icon), el => el.child(image(icon).w(14).h(12).flex_none()))
-    .child(div().flex_none().max_w(150).truncate().font_family(PX).text_size(16).line_height("16px").text_color(color).child(label.toUpperCase()))
+    .child(div().flex_none().max_w(150).truncate().font_family(font).text_size(16).line_height("16px").text_color(color).child(label.toUpperCase()))
     .child(div().flex_1().min_w(8).h(1).bg(color + "66"))
     .children(right);
 }
@@ -293,6 +292,7 @@ export default class Agents extends View {
   }
 
   render(cx) {
+    const font = layoutOptions().layout_font === "default" ? settings().ui_font_family : PX;
     const t = theme();
     if (props()?.sortMenu) return this.sortMenu(t);
     const collapsed = narrow();
@@ -461,16 +461,16 @@ export default class Agents extends View {
           })
           .child(Date.now() - (this.poked[a.address] ?? 0) < POKE_MS ? hop(a.address, "poke") : a.status === "working" ? hop(a.address) : a.status === "blocked" ? call(a.address) : sprite(a.address, a.status === "idle" ? "sleep" : "idle"))
           .child(div().absolute().top(5).left(6).size(3).bg(col))
-          .when(a.status === "idle", (el) => el.child(div().absolute().top(4).right(4).size(14).border(1).border_color(t.muted).bg(t.background).font_family(PX).text_size(11).text_color(t.muted).flex().items_center().justify_center().child("z")))
+          .when(a.status === "idle", (el) => el.child(div().absolute().top(4).right(4).size(14).border(1).border_color(t.muted).bg(t.background).font_family(font).text_size(11).text_color(t.muted).flex().items_center().justify_center().child("z")))
           .when(a.pinned, (el) => el.child(svg("mods/workspace-chrome/pin.svg").absolute().bottom(4).right(4).size(11).text_color(t.accent))))
         .child(v_flex().flex_1().min_w(0).gap(5)
           .child(h_flex().items_stretch().gap(5)
             .when(a.status === "working" || a.status === "blocked", (el) => el.loop("opacity", { from: 0.45, to: 1, period: 1100 }))
             .when(Boolean(agentIcon), (el) => el.child(div().px(5).flex_none().flex().items_center().justify_center().border(1).border_color(tone).child(agentIcon)))
-            .child(div().px(5).py(1).border(1).border_color(tone).font_family(PX).text_size(13).text_color(tone)
+            .child(div().px(5).py(1).border(1).border_color(tone).font_family(font).text_size(13).text_color(tone)
               .child(word)))
-          .child(div().truncate().font_family(PX).text_size(19).font_bold().text_color(t.foreground).child(title))
-          .when(Boolean(sub), (el) => el.child(div().truncate().font_family(PX).text_size(14).text_color(t.muted).child(sub)))
+          .child(div().truncate().font_family(font).text_size(19).font_bold().text_color(t.foreground).child(title))
+          .when(Boolean(sub), (el) => el.child(div().truncate().font_family(font).text_size(14).text_color(t.muted).child(sub)))
           .when(subs.length > 0, (el) => el.child(fold(a, subs, folded, forced))));
     };
 
@@ -500,9 +500,10 @@ export default class Agents extends View {
           cx.notify();
         })
         .child(pixelHeading(t, {
+          font,
           label: g.label,
           color: g.status ? (t[g.status] ?? t.accent) : g.id.startsWith("sec-") ? t.muted : t.accent,
-          right: [div().flex_none().font_family(PX).text_size(16).line_height("16px").text_color(t.foreground)
+          right: [div().flex_none().font_family(font).text_size(16).line_height("16px").text_color(t.foreground)
             .child(open ? String(g.members.length) : `${g.members.length} ›`)],
         }));
     };
@@ -529,9 +530,9 @@ export default class Agents extends View {
             .justify_between()
             .child(h_flex().gap(8).items_center()
               .child(image(`${ART}/dither.svg`).w(14).h(12).flex_none())
-              .child(div().font_family(PX).text_size(16).line_height("16px").text_color(t.dim).child("AGENTS")))
+              .child(div().font_family(font).text_size(16).line_height("16px").text_color(t.dim).child("AGENTS")))
             .child(div().flex_1())
-            .child(div().mr(10).font_family(PX).text_size(16).line_height("16px").text_color(list.some((a) => a.status === "working") ? t.working : t.dim)
+            .child(div().mr(10).font_family(font).text_size(16).line_height("16px").text_color(list.some((a) => a.status === "working") ? t.working : t.dim)
               .child(`${list.filter((a) => a.status === "working").length} BUSY`))
             .child(
               div()

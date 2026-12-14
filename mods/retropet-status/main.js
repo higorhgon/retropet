@@ -4,7 +4,7 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { spaces, agents, theme, run, window, keys } from "herdr";
+import { spaces, agents, theme, run, window, keys, settings, layoutOptions } from "herdr";
 
 // Pixel look (the font ships in mods/retropet-agents/fonts).
 const PX = "PxPlus IBM VGA 8x16";
@@ -25,10 +25,11 @@ export default class PixelStatus extends View {
   }
 
   render() {
+    const font = layoutOptions().layout_font === "default" ? settings().ui_font_family : PX;
     const t = theme();
     const space = spaces().find((s) => s.active);
     const list = agents();
-    const text = (s, color = t.muted) => div().flex_none().font_family(PX).text_size(16).line_height("16px").text_color(color).child(s);
+    const text = (s, color = t.muted) => div().flex_none().font_family(font).text_size(16).line_height("16px").text_color(color).child(s);
     const bar = () => text("│", t.border);
     const counts = STATES.map(([s, word]) => [s, word, list.filter((a) => a.status === s).length]).filter(([, , n]) => n > 0);
     const key = this.keycap();
@@ -38,7 +39,7 @@ export default class PixelStatus extends View {
         .child(text((space?.machine ?? "This machine").toUpperCase(), t.accent)))
       .when(Boolean(space?.branch), (el) => el.child(bar()).child(h_flex().flex_none().min_w(0).gap(6).items_center()
         .child(svg("mods/workspace-chrome/git-branch.svg").size(13).text_color(t.dim))
-        .child(div().max_w(220).truncate().font_family(PX).text_size(16).line_height("16px").text_color(t.muted).child(space.branch))))
+        .child(div().max_w(220).truncate().font_family(font).text_size(16).line_height("16px").text_color(t.muted).child(space.branch))))
       .child(bar())
       .child(text(`${list.length} AGENT${list.length === 1 ? "" : "S"}`))
       .children(counts.map(([s, word, n]) => h_flex().flex_none().gap(5).items_center()
@@ -51,7 +52,7 @@ export default class PixelStatus extends View {
         .on_click(() => run("app.palette"))
         // The keycap in the pixel font, unless it has macOS symbols the VGA font lacks (⌘ ⇧ ⌥ ⌃).
         .when(Boolean(key), (el) => el.child(div().px(4).h(18).flex().items_center().border_1().border_color(t.dim)
-          .when(/^[\x20-\x7e]*$/.test(key), (k) => k.font_family(PX).text_size(14).line_height("14px"))
+          .when(/^[\x20-\x7e]*$/.test(key), (k) => k.font_family(font).text_size(14).line_height("14px"))
           .when(!/^[\x20-\x7e]*$/.test(key), (k) => k.text_size(11))
           .text_color(t.muted).child(key)))
         .child(text("COMMANDS", t.dim)));

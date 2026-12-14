@@ -102,6 +102,22 @@
           "label": "Folded"
         }
       ]
+    },
+    "layout_font": {
+      "kind": "choice",
+      "label": "Layout font",
+      "description": "Use Herdr's interface font or RetroPet's pixel fonts.",
+      "default": "retropet",
+      "choices": [
+        {
+          "value": "default",
+          "label": "Default"
+        },
+        {
+          "value": "retropet",
+          "label": "RetroPet"
+        }
+      ]
     }
   },
   "children": [

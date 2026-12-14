@@ -1,6 +1,6 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, ScrollHandle } from "gpui-base";
-import { spaces, panes, run, openOverlay, theme, window, shared, layout, settings } from "herdr";
+import { spaces, panes, run, openOverlay, theme, window, shared, layout, settings, layoutOptions } from "herdr";
 
 // The active tab while the prefix key is armed: herdr-pixel-layout's selected tab (2px outline,
 // the same orange at 12% as fill).
@@ -54,6 +54,7 @@ export default class Tabs extends View {
   }
 
   render() {
+    const font = layoutOptions().layout_font === "default" ? settings().ui_font_family : PX;
     const t = theme();
     const space = spaces().find(p => p.active);
     const shown = space?.tabs ?? [];
@@ -102,7 +103,7 @@ export default class Tabs extends View {
     const panelButton = (id, label, icon) => {
       const on = panel && !panel.hidden && body?.active === id;
       return h_flex().id(`panel-${id}`).h(26).px(8).gap(6).flex_none().items_center()
-        .font_family(PX).text_size(16).line_height("16px")
+        .font_family(font).text_size(16).line_height("16px")
         .border_2().border_color(on ? t.accent : t.chrome + "00").bg(on ? t.accent + "1f" : t.chrome).text_color(on ? t.foreground : t.muted)
         .hover(s => s.text_color(t.accent)).on_mouse_down("left", stop)
         .on_click(() => {

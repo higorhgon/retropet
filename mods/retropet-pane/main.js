@@ -7,7 +7,7 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { panes, props, run, theme, home } from "herdr";
+import { panes, props, run, theme, home, settings, layoutOptions } from "herdr";
 
 // Pixel look (fonts ship in mods/retropet-spaces/fonts). Only the header changes:
 // the terminal's own text, font and colors are left alone.
@@ -50,6 +50,7 @@ export default class Pane extends View {
   }
 
   render(cx) {
+    const interfaceFont = layoutOptions().layout_font === "default" ? settings().ui_font_family : null;
     const t = theme();
     const p = this.me();
     if (!p) return div();
@@ -70,11 +71,11 @@ export default class Pane extends View {
       .on_click(() => run("pane.focus", { pane }))
       .when(Boolean(pic), (el) => el.child(pic))
       .child(div().size(6).flex_none().bg(p.focused ? t.accent : t.border))
-      .child(div().flex_none().truncate().max_w(260).font_family(PX).text_size(16).line_height("16px")
+      .child(div().flex_none().truncate().max_w(260).font_family(interfaceFont ?? PX).text_size(16).line_height("16px")
         .text_color(p.focused ? t.accent : t.muted).child(name.toUpperCase()))
-      .child(div().flex_1().truncate().font_family(PXS).text_size(11).text_color(t.dim).child(folder(p.cwd)))
+      .child(div().flex_1().truncate().font_family(interfaceFont ?? PXS).text_size(11).text_color(t.dim).child(folder(p.cwd)))
       .when(Boolean(st), el => el.child(div().flex_none().px(4).h(15).flex().items_center().border_1().border_color(t[st] ?? t.dim)
-        .font_family(PXS).font_weight(700).text_size(11).text_color(t[st] ?? t.dim).child(BADGE[st] ?? st.toUpperCase())))
+        .font_family(interfaceFont ?? PXS).font_weight(700).text_size(11).text_color(t[st] ?? t.dim).child(BADGE[st] ?? st.toUpperCase())))
       .when(this.hovered, el => el
         .child(this.button(t, `ph-r-${pane}`, "split-right", "pane.split", { direction: "right", pane }))
         .child(this.button(t, `ph-d-${pane}`, "split-down", "pane.split", { direction: "down", pane }))
