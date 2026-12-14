@@ -29,7 +29,7 @@ Left to right, the regions of Herdr's `main` layout.
 
 **Side panel**: `retropet-files` and `retropet-changes`, Herdr's Files and Changes with every rounded corner removed and a 2px border.
 
-**Status bar** (28px, `retropet-status`): pixel monitor icon and `THIS MACHINE` in `#f0a04b`, `│`, branch, `│`, `N AGENTS`, a 6×6 square and count per status (the busy one blinks), and on the right the palette key in a 1px keycap (VGA 14px when plain ASCII) and `COMMANDS`.
+**Status bar** (32px, `retropet-status`): pixel monitor icon and `THIS MACHINE` in `#f0a04b`, `│`, branch, `│`, `N AGENTS`, a 6×6 square and count per status (the busy one blinks), and on the right the palette key in a 1px keycap (VGA 14px when plain ASCII) and `COMMANDS`.
 
 Theme `retropet` (layout-owned): terminal background `#1e1f2e`, foreground `#d4d6e8`, canvas `#1a1b28`, chrome `#191a27`, border `#2c2f47`, accent `#8fa6e6`.
 

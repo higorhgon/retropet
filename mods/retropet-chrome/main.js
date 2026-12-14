@@ -51,7 +51,7 @@ export default class WorkspaceChrome extends View {
         : h_flex().id("machine").h(28).min_w(0).px(6).gap(7).items_center().rounded(retro ? 0 : 7)
           .text_color(t.muted).hover(s => s.bg(t.hover).text_color(t.foreground)).cursor_pointer().on_click(openMachines)
           .child(icon)
-          .child(div().min_w(0).truncate().font_family(font).text_size(retro ? 16 : 12.5).child(retro ? label.toUpperCase() : label))
+          .child(div().min_w(0).truncate().font_family(font).text_size(retro ? 16 : 12.5).line_height("16px").child(retro ? label.toUpperCase() : label))
           .child(svg("mods/workspace-chrome/chevron-down.svg").size(12).flex_none());
       return h_flex().size_full().items_center().bg(t.chrome).border_t(1).border_color(t.border)
         .when(collapsed, el => el.justify_center())

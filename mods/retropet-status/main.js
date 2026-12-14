@@ -35,7 +35,7 @@ export default class PixelStatus extends View {
     const bar = () => text("│", t.border);
     const counts = STATES.map(([s, word]) => [s, word, list.filter((a) => a.status === s).length]).filter(([, , n]) => n > 0);
     const key = this.keycap();
-    return h_flex().size_full().px(12).gap(10).items_center().bg(t.chrome).border_t(2).border_color(t.border)
+    return h_flex().size_full().px(12).gap(10).items_center().bg(t.chrome).border_t(1).border_color(t.border)
       .child(h_flex().flex_none().gap(7).items_center()
         .child(image(`${ART}/${space?.machine ? "server" : "monitor"}.svg`).w(14).h(12).flex_none())
         .child(text(space?.machine ?? "This machine", t.accent)))
