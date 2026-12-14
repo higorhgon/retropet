@@ -33,7 +33,7 @@ Depois junte o `keys.json` daqui ao seu `~/.config/herdr-app/keys.json` (as chav
 - `Ctrl+Shift+D` troca o Digimon do agente em foco.
 - **Prefix estilo tmux:** `Ctrl+B` (ou `Ctrl+Space`) arma o prefix e a aba atual fica com contorno laranja; a tecla seguinte roda um comando de `mods/retropet-prefix/bindings.json` (`v`/`h` dividem, `c` nova aba, `b` recolhe a barra lateral, `f` Files, `Shift+G` Changes, `?` atalhos...).
 - Barra lateral, abas, molduras dos terminais, painéis Files/Changes e barra de status em pixel art, com fonte VGA.
-- Em **Settings → Look**, escolha o espaço entre painéis, a ação do botão da barra lateral, a marca dos espaços e se os ajudantes começam abertos ou recolhidos. Em **Layout font**, use a fonte de interface do Herdr (**Default**) ou mantenha as fontes pixeladas (**RetroPet**).
+- Em **Settings → Look**, escolha o espaço entre painéis, a ação do botão da barra lateral, a marca dos espaços e se os ajudantes começam abertos ou recolhidos. Em **Layout font**, **Default** usa a fonte de interface e os tamanhos do Herdr, e **RetroPet** mantém as fontes e os tamanhos pixelados.
 
 Os mods não acessam a rede. `retropet-spaces` roda `git` e `hc machine` (como o mod original do Herdr), e `retropet-prefix` usa `hc keys` para mandar o próprio prefix ao terminal.
 

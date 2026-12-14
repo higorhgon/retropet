@@ -50,24 +50,24 @@ function displaySpaceName(name) {
   return name === name.toUpperCase() ? name.toLowerCase().replace(/\p{L}/u, (letter) => letter.toUpperCase()) : name;
 }
 
-function spaceMark(t, space, letter, font) {
+function spaceMark(t, space, letter, font, retro) {
   const color = shared("space.colors")?.[space.id] ?? "ansi6";
   const custom = /^#[0-9a-f]{6}$/i.test(color);
   const fill = custom ? color : letter ? MARK[color] ?? MARK.ansi6 : t[color] ?? MARK.ansi6;
-  if (!letter) return div().size(6).flex_none().bg(fill);
+  if (!letter) return div().size(retro ? 6 : 9).rounded(retro ? 0 : 3).flex_none().bg(fill);
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(fill.slice(i, i + 2), 16));
   const ink = (r * 299 + g * 587 + b * 114) / 1000 > 145 ? "#1b1b1b" : "#ffffff";
   const name = space.name.trimStart();
   const initial = EMOJI.exec(name)?.[0] ?? ([...name][0]?.toUpperCase() || "?");
-  return h_flex().size(18).flex_none().items_center().justify_center().bg(fill)
-    .font_family(font).text_size(14).text_color(ink).child(initial);
+  return h_flex().size(18).rounded(retro ? 0 : 4).flex_none().items_center().justify_center().bg(fill)
+    .font_family(font).text_size(retro ? 14 : 10.5).when(!retro, el => el.font_bold()).text_color(ink).child(initial);
 }
 
 // A heading: icon, LABEL, a rule to the edge, then whatever goes on the right.
 export function pixelHeading(t, { icon, label, color, font = PX, retro = true, right = [] }) {
   return h_flex().flex_1().min_w(0).gap(7).items_center()
     .when(Boolean(icon), el => el.child(image(icon).w(14).h(12).flex_none()))
-    .child(div().flex_none().max_w(150).truncate().font_family(font).text_size(16).line_height("16px").text_color(color)
+    .child(div().flex_none().max_w(150).truncate().font_family(font).text_size(retro ? 16 : 11).line_height("16px").text_color(color)
       .child(retro ? label.toUpperCase() : displaySpaceName(label)))
     .child(div().flex_1().min_w(8).h(1).bg(color + "66"))
     .children(right);
@@ -332,6 +332,22 @@ export default class Spaces extends View {
     return out.filter(r => this.shown.has(r.w.id));
   }
 
+  loginHint(t, machine, command) {
+    return v_flex().px(8).pb(6).gap(3).flex_none()
+      .child(div().text_size(11).text_color(t.blocked).child("needs a login: run"))
+      .child(h_flex().gap(5).items_center()
+        .child(div().flex_1().min_w(0).truncate().tooltip(command).text_size(11).text_color(t.muted).child(command))
+        .child(div().id(`machine-login-copy-${machine}`).flex_none().px(5).py(2).rounded(4)
+          .text_size(11).text_color(t.foreground).bg(t.raised).cursor_pointer().hover(s => s.bg(t.hover))
+          .on_click((_e, cx) => {
+            cx.stop_propagation();
+            cx.write_to_clipboard(command);
+            this.copiedLogin = command;
+            cx.notify();
+          })
+          .child(this.copiedLogin === command ? "Copied" : "Copy")));
+  }
+
   // The rows, under a header per machine once one isn't this computer.
   grouped(t, collapsed, font, retro) {
     const rows = this.ordered();
@@ -342,7 +358,7 @@ export default class Spaces extends View {
       return layout === "loading" || (!layout && this.machines.some(k => k.name === m && k.state === "connected"))
         || spaces().some(s => (s.machine ?? null) === m && !this.shown.has(s.id));
     };
-    const loadingRow = m => h_flex().id(`machine-loading-${m ?? "local"}`).h(28).flex_none().px(collapsed ? 0 : 8).items_center().when(collapsed, el => el.justify_center()).font_family(font).text_size(14).text_color(t.dim).child(collapsed ? "…" : "Loading…");
+    const loadingRow = m => h_flex().id(`machine-loading-${m ?? "local"}`).h(28).flex_none().px(collapsed ? 0 : 8).items_center().when(collapsed, el => el.justify_center()).font_family(font).text_size(retro ? 14 : 12).text_color(t.dim).child(collapsed ? "…" : "Loading…");
     if (!remote.length && (collapsed || (loading(null) && !rows.length))) return loading(null) && !rows.length ? [loadingRow(null)] : rows.map(draw);
     const machineNames = [null, ...remote];
     return machineNames.flatMap((m) => {
@@ -351,21 +367,29 @@ export default class Spaces extends View {
       const machine = this.machines.find(k => k.name === m) ?? repair?.machine;
       const connected = !m || machine?.state === "connected";
       const rebuilt = this.rebuilt(machine) || !!repair;
+      const login = machine?.state === "needs_login" ? `hc machine login ${m}` : null;
+      const state = (machine?.state ?? "asleep").replace(/_/g, " ");
       const folded = this.folded.has(m);
+      const toggle = (_e, cx) => {
+        if (collapsed && login) { run("app.settings", { section: "machines" }); return; }
+        folded ? this.folded.delete(m) : this.folded.add(m);
+        localStorage.setItem("machines.folded", JSON.stringify([...this.folded]));
+        cx.notify();
+      };
+      const chevron = () => svg(`mods/workspace-chrome/chevron-${folded ? "right" : "down"}.svg`).size(11).flex_none();
       const icon = svg(`mods/workspace-chrome/${m ? "server" : "monitor"}.svg`).size(13).flex_none();
       const badge = div().absolute().right(-3).bottom(-2).size(6).rounded(3).border_1().border_color(t.chrome).bg(connected ? t.ansi2 : t.dim);
       const head = h_flex().id(`machine-${m ?? "local"}`).h(26).flex_none().px(collapsed ? 0 : 8).gap(7).items_center().text_size(11).text_color(t.dim)
-        .when(collapsed, el => el.mt(4).w(RAIL_CELL).justify_center().rounded(6).tooltip(m ? `${m} · ${connected ? "connected" : (machine?.state ?? "asleep").replace(/_/g, " ")}` : "This computer"))
-        .cursor_pointer().hover(s => s.bg(t.hover))
-        .on_click((_e, cx) => {
-          folded ? this.folded.delete(m) : this.folded.add(m);
-          localStorage.setItem("machines.folded", JSON.stringify([...this.folded]));
-          cx.notify();
-        })
+        .when(collapsed, el => el.mt(4).w(RAIL_CELL).justify_center().rounded(6).tooltip(login ? `${m} needs a login. Click to open machine settings.` : m ? `${m} · ${connected ? "connected" : state}` : "This computer"))
+        .cursor_pointer().hover(s => s.bg(t.hover)).on_click(toggle)
+        .when(!collapsed && Boolean(login), el => el.child(div().flex_none().text_color(t.blocked).tooltip("Needs a login").child("⚠")))
+        .when(!collapsed && !login && machine?.keeps_running_after_logout === false, el => el.child(div().flex_none().text_color(t.blocked)
+          .tooltip("Agents stop when you disconnect. Click for the fix.")
+          .on_click((_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "machine-add", kind: "dialog", width: 560 }); }).child("⚠")))
         .when(!collapsed, el => el.child(icon))
         .when(collapsed, el => el.child(div().relative().flex_none().child(icon).when(Boolean(m), el => el.child(badge))))
         .when(!collapsed, el => el.child(div().flex_1().truncate().child(retro ? (m ?? "This computer") : displaySpaceName(m ?? "This computer")))
-          .when(!connected && !rebuilt, el => el.child(div().flex_none().child((machine?.state ?? "asleep").replace(/_/g, " "))))
+          .when(!connected && !rebuilt && !login, el => el.child(div().flex_none().child(state)))
           .when(rebuilt, el => el.child(h_flex().flex_none().gap(3).items_center()
             .child(div().max_w(140).truncate().child(repair?.error || "rebuilt ·"))
             .child(div().id(`machine-connect-${m}`).text_color(repair?.error ? t.blocked : t.muted)
@@ -376,23 +400,19 @@ export default class Spaces extends View {
           .when(connected, el => el.child(div().id(`machine-add-${m ?? "local"}`).flex_none().px(4).rounded(4).hover(s => s.bg(t.hover).text_color(t.foreground))
             .on_click((_e, cx) => { cx.stop_propagation(); run("space.new", { machine: m ?? "" }); }).child("+")))
           .child(div().size(6).rounded(3).flex_none().bg(connected ? t.ansi2 : t.dim))
-          .child(svg(`mods/workspace-chrome/chevron-${folded ? "right" : "down"}.svg`).size(11).flex_none()));
+          .child(chevron()));
       const empty = h_flex().id(`machine-new-${m ?? "local"}`).h(28).flex_none().px(collapsed ? 0 : 8).gap(7).items_center().rounded(7)
         .text_size(12).text_color(t.dim).hover(s => s.bg(t.hover).text_color(t.foreground))
         .on_click(() => run("space.new", { machine: m ?? "" }))
         .when(collapsed, el => el.w(RAIL_CELL).rounded(6).justify_center().tooltip(`New space on ${m ?? "this computer"}`)
           .child(h_flex().size(18).rounded(5).border_1().border_color(t.dim).items_center().justify_center()
             .child(svg("mods/workspace-chrome/plus.svg").size(10))))
-        .when(!collapsed, el => el.child(svg("mods/workspace-chrome/plus.svg").size(12)).child(div().font_family(font).text_size(14).child("New space there")));
+        .when(!collapsed, el => el.child(svg("mods/workspace-chrome/plus.svg").size(12)).child(div().font_family(font).text_size(retro ? 14 : 12).child("New space there")));
       if (!collapsed && rebuilt) return [head];
       // Pixel heading for a reachable machine: icon, NAME ─── count +
-      const pixelHead = !collapsed && h_flex().id(`machine-${m ?? "local"}`).h(30).mt(6).flex_none().px(4).items_center()
-        .cursor_pointer()
-        .on_click((_e, cx) => {
-          folded ? this.folded.delete(m) : this.folded.add(m);
-          localStorage.setItem("machines.folded", JSON.stringify([...this.folded]));
-          cx.notify();
-        })
+      const heading = retro && !collapsed && !login && machine?.keeps_running_after_logout !== false
+        ? h_flex().id(`machine-${m ?? "local"}`).h(30).mt(6).flex_none().px(4).items_center()
+        .cursor_pointer().on_click(toggle)
         .child(pixelHeading(t, {
           font,
           retro,
@@ -401,22 +421,24 @@ export default class Spaces extends View {
           color: connected ? t.accent : t.dim,
           right: [
             div().flex_none().font_family(font).text_size(16).line_height("16px").text_color(connected ? t.foreground : t.dim)
-              .child(connected ? String(mine.length) : (machine?.state ?? "asleep").replace(/_/g, " ")),
+              .child(connected ? String(mine.length) : state),
             ...(connected ? [div().id(`machine-add-${m ?? "local"}`).flex_none().px(3).font_family(font).text_size(16).line_height("16px").text_color(t.dim)
               .hover(s => s.text_color(t.accent))
               .on_click((_e, cx) => { cx.stop_propagation(); run("space.new", { machine: m ?? "" }); }).child("+")] : []),
+            chevron(),
           ],
-        }));
-      if (!collapsed) return [pixelHead, ...(folded ? [] : mine.length ? mine.map(draw) : [loading(m) ? loadingRow(m) : empty])];
+        })) : head;
       const cell = collapsed ? railCell : (el) => el;
-      return [cell(head), ...(folded ? [] : mine.length ? mine.map(draw) : [loading(m) ? loadingRow(m) : cell(empty)])];
+      const guidance = !collapsed && login && !folded ? [this.loginHint(t, m, login)] : [];
+      const contents = folded ? [] : mine.length ? mine.map(draw) : login ? [] : [loading(m) ? loadingRow(m) : cell(empty)];
+      return [cell(heading), ...guidance, ...contents];
     });
   }
 
   // Only what's unusual, after the name: "herdr \u00b7 spike \u21912 \u21931". The repo or
   // branch goes when the name already says it (a worktree is named after its branch),
   // and master/main go: nearly every space is on one.
-  gitTail(g, tree, name, t, font) {
+  gitTail(g, tree, name, t, font, retro) {
     const raw = g.branch ?? "detached";
     const same = (a) => a.toLowerCase() === name.toLowerCase();
     const branch = same(raw) || raw === "master" || raw === "main" ? "" : raw;
@@ -429,7 +451,7 @@ export default class Spaces extends View {
       .justify_end()
       .items_center()
       .font_family(font)
-      .text_size(14)
+      .text_size(retro ? 14 : 11.5)
       .text_color(t.dim)
       .when(Boolean(where), (el) => el.child(div().min_w(0).truncate().child(where)))
       .when(g.ahead > 0, (el) => el.child(div().flex_none().text_color(t.ansi2).child(`\u2191${g.ahead}`)))
@@ -445,7 +467,7 @@ export default class Spaces extends View {
       .id(`space-${w.id}`)
       .pl(12)
       .pr(6)
-      .h(rowHeight({ tree }))
+      .h(retro ? rowHeight({ tree }) : tree ? 28 : 30)
       .flex_none()
       .justify_center()
       .border_l(3)
@@ -487,11 +509,11 @@ export default class Spaces extends View {
           .gap(9)
           .items_center()
           .when(Boolean(tree), el => el.pl(22).child(svg("mods/workspace-chrome/branch.svg").size(13).text_color(t.dim)))
-          .when(!tree || letter, el => el.child(spaceMark(t, w, letter, font)))
-          .child(div().flex_shrink(0).max_w(140).truncate().font_family(font).text_size(16).line_height("16px")
+          .when(!tree || letter, el => el.child(spaceMark(t, w, letter, font, retro)))
+          .child(div().flex_shrink(0).max_w(140).truncate().font_family(font).text_size(retro ? 16 : 13).line_height("16px")
             .text_color(on ? t.foreground : t.muted).child(retro ? w.name : displaySpaceName(w.name)))
-          .when(w.status === "blocked" || w.status === "done", el => el.child(div().flex_none().font_family(font).text_size(16).text_color(tone(t, w.status)).child(w.status === "blocked" ? "!" : "*")))
-          .child(g ? this.gitTail(g, tree, w.name, t, font) : div().flex_1()),
+          .when(w.status === "blocked" || w.status === "done", el => el.child(div().flex_none().font_family(font).text_size(retro ? 16 : 11).text_color(tone(t, w.status)).child(w.status === "blocked" ? "!" : "*")))
+          .child(g ? this.gitTail(g, tree, w.name, t, font, retro) : div().flex_1()),
       );
   }
 
@@ -509,7 +531,7 @@ export default class Spaces extends View {
       .when(!w.active, (el) => el.hover((s) => s.bg(t.hover)))
       .on_click(() => run("space.select", { id: w.id }))
       .tooltip(retro ? w.name : displaySpaceName(w.name))
-      .child(spaceMark(t, w, letter, font))
+      .child(spaceMark(t, w, letter, font, retro))
       .child(div().absolute().right(5).text_color(tone(t, w.status)).child(glyph(w.status))));
   }
 
@@ -531,12 +553,12 @@ export default class Spaces extends View {
     }
     if (changed) setShared("space.colors", kept);
     return v_flex().size_full().min_h(0).bg(t.chrome).text_size(13)
-      .child(h_flex().h(36).pl(16).pr(10).items_center().justify_between().text_color(t.dim)
+      .child(h_flex().h(retro ? 36 : 30).pl(retro ? 16 : 9).pr(10).items_center().justify_between().text_color(t.dim)
         .when(collapsed, el => el.pl(0).pr(0).justify_center())
         .when(!collapsed, el => el.child(h_flex().gap(8).items_center()
           .child(image(`${ART}/dither.svg`).w(14).h(12).flex_none())
-          .child(div().font_family(font).text_size(16).line_height("16px").text_color(t.dim).child(retro ? "SPACES" : "Spaces"))))
-        .child(div().id("space-new").size(24).flex_none().flex().items_center().justify_center().font_family(font).text_size(16)
+          .child(div().font_family(font).text_size(retro ? 16 : 11.5).line_height("16px").text_color(t.dim).child(retro ? "SPACES" : "Spaces"))))
+        .child(div().id("space-new").size(24).flex_none().flex().items_center().justify_center().font_family(font).text_size(retro ? 16 : 13)
           .hover(s => s.text_color(t.accent))
           .on_click(() => run("space.new")).child("+")))
       .child(v_flex().flex_1().min_h(0).px(collapsed ? 0 : 8).pb(14).overflow_y_scrollbar().mode("always")

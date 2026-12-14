@@ -30,7 +30,7 @@ export default class PixelStatus extends View {
     const t = theme();
     const space = spaces().find((s) => s.active);
     const list = agents();
-    const text = (s, color = t.muted) => div().flex_none().font_family(font).text_size(16).line_height("16px").text_color(color)
+    const text = (s, color = t.muted) => div().flex_none().font_family(font).text_size(retro ? 16 : 12.5).line_height("16px").text_color(color)
       .child(retro ? s.toUpperCase() : s);
     const bar = () => text("│", t.border);
     const counts = STATES.map(([s, word]) => [s, word, list.filter((a) => a.status === s).length]).filter(([, , n]) => n > 0);
@@ -41,7 +41,7 @@ export default class PixelStatus extends View {
         .child(text(space?.machine ?? "This machine", t.accent)))
       .when(Boolean(space?.branch), (el) => el.child(bar()).child(h_flex().flex_none().min_w(0).gap(6).items_center()
         .child(svg("mods/workspace-chrome/git-branch.svg").size(13).text_color(t.dim))
-        .child(div().max_w(220).truncate().font_family(font).text_size(16).line_height("16px").text_color(t.muted).child(space.branch))))
+        .child(div().max_w(220).truncate().font_family(font).text_size(retro ? 16 : 11.5).line_height("16px").text_color(t.muted).child(space.branch))))
       .child(bar())
       .child(text(`${list.length} agent${list.length === 1 ? "" : "s"}`))
       .children(counts.map(([s, word, n]) => h_flex().flex_none().gap(5).items_center()
@@ -54,7 +54,7 @@ export default class PixelStatus extends View {
         .on_click(() => run("app.palette"))
         // The keycap in the pixel font, unless it has macOS symbols the VGA font lacks (⌘ ⇧ ⌥ ⌃).
         .when(Boolean(key), (el) => el.child(div().px(4).h(18).flex().items_center().border_1().border_color(t.dim)
-          .when(/^[\x20-\x7e]*$/.test(key), (k) => k.font_family(font).text_size(14).line_height("14px"))
+          .when(/^[\x20-\x7e]*$/.test(key), (k) => k.font_family(font).text_size(retro ? 14 : 11).line_height("14px"))
           .when(!/^[\x20-\x7e]*$/.test(key), (k) => k.text_size(11))
           .text_color(t.muted).child(key)))
         .child(text("Commands", t.dim)));

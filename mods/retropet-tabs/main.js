@@ -73,7 +73,7 @@ export default class Tabs extends View {
     const item = (c, i) => {
       const program = panes().find(p => p.tab === c.id && p.program?.agent)?.program ?? panes().find(p => p.tab === c.id)?.program;
       const name = /^tb\d+$/.test(c.name) ? program?.name ?? "Terminal" : c.name;
-      return h_flex().id(`tab-${c.id}`).h(29).px(10).gap(7).items_center().flex_none().text_size(12.8)
+      return h_flex().id(`tab-${c.id}`).h(29).px(10).gap(7).items_center().flex_none().text_size(retro ? 12.8 : 12.5)
         // A rename or status dot on this or an earlier tab can push the active one out.
         .when(i <= active, el => el.on_size_change((_size, cx) => { this.scroll.scroll_to_item(active); cx.notify(); }))
         // Square tabs. The prefix key armed (the prefix mod sets shared "prefix.armed"): the active
@@ -104,7 +104,7 @@ export default class Tabs extends View {
     const panelButton = (id, label, icon) => {
       const on = panel && !panel.hidden && body?.active === id;
       return h_flex().id(`panel-${id}`).h(26).px(8).gap(6).flex_none().items_center()
-        .font_family(font).text_size(16).line_height("16px")
+        .font_family(font).text_size(retro ? 16 : 12.5).line_height("16px")
         .border_2().border_color(on ? t.accent : t.chrome + "00").bg(on ? t.accent + "1f" : t.chrome).text_color(on ? t.foreground : t.muted)
         .hover(s => s.text_color(t.accent)).on_mouse_down("left", stop)
         .on_click(() => {

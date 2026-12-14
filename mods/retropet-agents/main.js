@@ -81,10 +81,10 @@ function displaySpaceName(name) {
   return name === name.toUpperCase() ? name.toLowerCase().replace(/\p{L}/u, (letter) => letter.toUpperCase()) : name;
 }
 
-function pixelHeading(t, { icon, label, color, font, right = [] }) {
+function pixelHeading(t, { icon, label, color, font, retro, right = [] }) {
   return h_flex().flex_1().min_w(0).gap(7).items_center()
     .when(Boolean(icon), el => el.child(image(icon).w(14).h(12).flex_none()))
-    .child(div().flex_none().max_w(150).truncate().font_family(font).text_size(16).line_height("16px").text_color(color).child(label))
+    .child(div().flex_none().max_w(150).truncate().font_family(font).text_size(retro ? 16 : 11.5).line_height("16px").text_color(color).child(label))
     .child(div().flex_1().min_w(8).h(1).bg(color + "66"))
     .children(right);
 }
@@ -153,6 +153,7 @@ export default class Agents extends View {
     if (props()?.sortMenu) return;
     this.poked = {};
     this.folded = new Set();
+    this.idleOpen = localStorage.getItem("idle.open") === "true";
     // Each agent's last state and when it changed (ms), kept across restarts.
     this.changed = JSON.parse(localStorage.getItem("changed") ?? "{}");
     this.pendingPins = JSON.parse(localStorage.getItem("pins") ?? "[]");
@@ -304,6 +305,9 @@ export default class Agents extends View {
     const collapsed = narrow();
     const sort = sortOf();
     let list = agents();
+    const total = list.length;
+    const busy = list.filter((a) => a.status === "working").length;
+    const needs = sort.id === "grouped" ? list.filter((a) => a.status === "blocked").length : 0;
     this.listed = new Map(list.map((a) => [a.address, a.status]));
     const all = terminals();
     this.migratePins(all);
@@ -383,7 +387,6 @@ export default class Agents extends View {
     // Machines in order, for the cards' colors: this computer first, then by name.
     const remoteNames = [...new Set([...machines().map((m) => m.name), ...list.map((a) => (a.address.includes("/") ? a.address.split("/")[0] : null))].filter(Boolean))].sort();
     const row = (a, i, subs, folded, forced) => {
-      const pic = icon(a.program, 16, t.foreground);
       const more = detail.get(a.address);
       // An agent on another machine (`vps/t7`) says which.
       const machine = a.address.includes("/") ? a.address.split("/")[0] : null;
@@ -400,30 +403,7 @@ export default class Agents extends View {
           .child(div().flex_1().min_w(0).whitespace_nowrap().text_right().text_color(t.muted).child(String(i + 1)))
           .child(h_flex().w(14).flex_none().items_center().justify_center().child(this.status(t, a, true)));
       }
-      const when = this.since(a);
-      const idle = a.status === "idle" && !a.focused;
-      const isPinned = a.pinned;
-      const pin = div()
-        .id(`pin-${a.address}`)
-        .flex_none()
-        .p(2)
-        .rounded(4)
-        .text_color(t.dim)
-        .cursor_pointer()
-        .hover((s) => s.bg(t.hover).text_color(t.foreground))
-        .tooltip(isPinned ? "Unpin" : "Pin to the top")
-        .on_click((_e, cx) => {
-          cx.stop_propagation();
-          run("terminal.pin", { terminal: a.address, pinned: !isPinned });
-          // The row moves away from under the pointer, and no hover-out comes.
-          this.hovered = null;
-          cx.notify();
-        })
-        .child(svg(`mods/workspace-chrome/${isPinned ? "pin-off" : "pin"}.svg`).size(13));
-      // Under a space header the space goes without saying; an automatic tab number says nothing.
-      // Without a space header above (priority, pinned) the row names its space.
-      const full = byPriority || isPinned;
-      const name = full ? a.space_name || label(a) : more ?? (/^\d+$/.test(label(a)) ? a.program?.name || label(a) : label(a));
+      const elapsed = duration(now - (a.since ?? this.since(a)));
       // The retro layout's Digimon card: scene with the Digimon · status badge · name · detail.
       const mi = machine ? remoteNames.indexOf(machine) + 1 : 0;
       const colors = [t.ansi1, t.accent, t.ansi6, t.ansi5, t.ansi4, t.ansi2];
@@ -476,10 +456,12 @@ export default class Agents extends View {
           .child(h_flex().items_stretch().gap(5)
             .when(a.status === "working" || a.status === "blocked", (el) => el.loop("opacity", { from: 0.45, to: 1, period: 1100 }))
             .when(Boolean(agentIcon), (el) => el.child(div().px(5).flex_none().flex().items_center().justify_center().border(1).border_color(tone).child(agentIcon)))
-            .child(div().px(5).py(1).border(1).border_color(tone).font_family(font).text_size(13).text_color(tone)
+            .child(div().px(5).py(1).border(1).border_color(tone).font_family(font).text_size(retro ? 13 : 10.5).text_color(tone)
               .child(word)))
-          .child(div().truncate().font_family(font).text_size(19).font_bold().text_color(t.foreground).child(title))
-          .when(Boolean(sub), (el) => el.child(div().truncate().font_family(font).text_size(14).text_color(t.muted).child(sub)))
+          .child(div().truncate().font_family(font).text_size(retro ? 19 : 13).font_bold().text_color(t.foreground).child(title))
+          .child(h_flex().min_w(0).gap(5).items_center().font_family(font).text_size(retro ? 14 : 11.5)
+            .child(div().flex_1().min_w(0).truncate().text_color(t.muted).child(sub))
+            .child(div().flex_none().text_color(t.dim).tooltip("Time in this state").child(elapsed)))
           .when(subs.length > 0, (el) => el.child(fold(a, subs, folded, forced))));
     };
 
@@ -494,31 +476,39 @@ export default class Agents extends View {
     }
 
     // A group's header; it folds the group. Folded, it says how many and the most urgent state.
+    const idleSection = `sec-${RANK.idle}`;
+    const groupOpen = (id) => id === idleSection ? this.idleOpen : !this.folded.has(id);
     const header = (g) => {
-      const open = !this.folded.has(g.id);
+      const open = groupOpen(g.id);
       return h_flex()
         .id(g.id)
-        .px(4)
-        .pt(10)
-        .pb(2)
+        .px(retro ? 4 : 8)
+        .h(retro ? 28 : 26)
         .flex_none()
         .items_center()
         .cursor_pointer()
         .on_click((_e, cx) => {
-          open ? this.folded.add(g.id) : this.folded.delete(g.id);
+          if (g.id === idleSection) {
+            this.idleOpen = !open;
+            localStorage.setItem("idle.open", String(this.idleOpen));
+          } else if (open) this.folded.add(g.id);
+          else this.folded.delete(g.id);
           cx.notify();
         })
         .child(pixelHeading(t, {
           font,
+          retro,
           label: retro ? g.label.toUpperCase() : g.id.startsWith("sp-") ? displaySpaceName(g.label) : g.label,
           color: g.status ? (t[g.status] ?? t.accent) : g.id.startsWith("sec-") ? t.muted : t.accent,
-          right: [div().flex_none().font_family(font).text_size(16).line_height("16px").text_color(t.foreground)
-            .child(open ? String(g.members.length) : `${g.members.length} ›`)],
+          right: [
+            div().flex_none().font_family(font).text_size(retro ? 16 : 11.5).text_color(t.dim).child(String(g.members.length)),
+            svg(`mods/workspace-chrome/chevron-${open ? "down" : "right"}.svg`).size(12).flex_none().text_color(t.dim),
+          ],
         }));
     };
     const rows = collapsed
       ? list.flatMap(withKids)
-      : groups.flatMap((g) => [header(g), ...(this.folded.has(g.id) ? [] : g.members.flatMap(withKids))]);
+      : groups.flatMap((g) => [header(g), ...(groupOpen(g.id) ? g.members.flatMap(withKids) : [])]);
 
     return v_flex()
       .size_full()
@@ -530,19 +520,21 @@ export default class Agents extends View {
       .when(!collapsed, (el) =>
         el.child(
           h_flex()
-            .px(16)
-            .h(41)
-            .pt(14)
+            .px(retro ? 16 : 9)
+            .h(retro ? 41 : 36)
+            .pt(retro ? 14 : 5)
             .pb(5)
             .flex_none()
             .items_center()
             .justify_between()
             .child(h_flex().gap(8).items_center()
               .child(image(`${ART}/dither.svg`).w(14).h(12).flex_none())
-              .child(div().font_family(font).text_size(16).line_height("16px").text_color(t.dim).child(labelCase("Agents"))))
+              .child(div().font_family(font).text_size(retro ? 16 : 11.5).line_height("16px").text_color(t.dim).child(labelCase("Agents")))
+              .when(total > 0, title => title.child(div().text_size(retro ? 14 : 11.5).text_color(t.dim).child(String(total))))
+              .when(needs > 0, title => title.child(div().text_size(11.5).text_color(t.blocked).child(`${needs} ${needs === 1 ? "needs" : "need"} you`))))
             .child(div().flex_1())
-            .child(div().mr(10).font_family(font).text_size(16).line_height("16px").text_color(list.some((a) => a.status === "working") ? t.working : t.dim)
-              .child(labelCase(`${list.filter((a) => a.status === "working").length} busy`)))
+            .when(retro, row => row.child(div().mr(10).font_family(font).text_size(16).line_height("16px").text_color(busy ? t.working : t.dim)
+              .child(labelCase(`${busy} busy`))))
             .child(
               div()
                 .id("ag-sort")

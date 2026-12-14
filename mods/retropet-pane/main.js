@@ -73,7 +73,7 @@ export default class Pane extends View {
       .on_click(() => run("pane.focus", { pane }))
       .when(Boolean(pic), (el) => el.child(pic))
       .child(div().size(6).flex_none().bg(p.focused ? t.accent : t.border))
-      .child(div().flex_none().truncate().max_w(260).font_family(interfaceFont ?? PX).text_size(16).line_height("16px")
+      .child(div().flex_none().truncate().max_w(260).font_family(interfaceFont ?? PX).text_size(retro ? 16 : 12.5).line_height("16px")
         .text_color(p.focused ? t.accent : t.muted).child(labelCase(name)))
       .child(div().flex_1().truncate().font_family(interfaceFont ?? PXS).text_size(11).text_color(t.dim).child(folder(p.cwd)))
       .when(Boolean(st), el => el.child(div().flex_none().px(4).h(15).flex().items_center().border_1().border_color(t[st] ?? t.dim)
