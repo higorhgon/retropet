@@ -1,8 +1,7 @@
-// Folds the sidebar to its rail and back, like the sidebar's own toggle button
-// (workspace-chrome). prefix + b → mod.open:retropet-sidebar-fold. Invisible popup: acts, then closes.
+// The sidebar button and prefix + b open this invisible popup for one toggle.
 
 import { View, div } from "gpui-kit";
-import { run, layout, props, closeOverlay, shared, setShared, window } from "herdr";
+import { run, layout, layoutOptions, props, closeOverlay, shared, setShared, window } from "herdr";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -17,12 +16,18 @@ export default class SidebarFold extends View {
   init(_props, cx) {
     const sidebar = find(layout(), "sidebar");
     if (sidebar) {
-      if (sidebar.hidden) run("layout.show", { id: "sidebar" });
-      const width = sidebar.size?.px ?? Infinity;
+      const width = sidebar.size?.px ?? 268;
       const narrow = width < 160;
-      if (!narrow && Number.isFinite(width)) setShared("sidebar.width", width);
-      setShared("sidebar.collapsed", !narrow);
-      run("layout.resize", { id: "sidebar", px: narrow ? (shared("sidebar.width") ?? 268) : window()?.platform === "macos" ? 76 : 44 });
+      const collapsed = sidebar.hidden || narrow;
+      setShared("sidebar.collapsed", !collapsed);
+      if (collapsed) {
+        if (narrow) run("layout.resize", { id: "sidebar", px: shared("sidebar.width") ?? 268 });
+        if (sidebar.hidden) run("layout.show", { id: "sidebar" });
+      } else {
+        setShared("sidebar.width", width);
+        if (layoutOptions().sidebar_button === "hide") run("layout.hide", { id: "sidebar" });
+        else run("layout.resize", { id: "sidebar", px: window()?.platform === "macos" ? 76 : 44 });
+      }
     }
     cx.spawn(async () => closeOverlay(props()?.overlay));
   }

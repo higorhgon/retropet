@@ -11,7 +11,7 @@ export default class DigimonCycle extends View {
     const list = agents();
     const a = list.find((x) => f?.pane && x.pane === f.pane) ?? list.find((x) => x.address === f?.terminal) ?? list.find((x) => x.focused);
     if (a) {
-      const map = { ...(shared("retropet.digimon") ?? {}) };
+      const map = { ...shared("retro.digimon"), ...shared("retropet.digimon") };
       map[a.address] = ((map[a.address] ?? 0) + 1) % 1000;
       setShared("retropet.digimon", map);
     }

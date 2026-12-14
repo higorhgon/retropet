@@ -13,15 +13,15 @@ Layout para o [Herdr](https://herdr.dev) desktop: barra lateral, abas e molduras
 ```sh
 git clone https://github.com/higorhgon/retropet
 cd retropet
-cp layouts/retropet.json layouts/retropet.png ~/.config/herdr-app/layouts/
-cp themes/retropet.json ~/.config/herdr-app/themes/
-cp -r mods/* ~/.config/herdr-app/mods/
+bash install.sh
 herdr-app do layout.switch '{"name":"retropet"}'
 ```
 
+O instalador aponta o Herdr para os arquivos do clone. Para atualizar, rode `git pull --ff-only` no clone e reabra o Herdr. Se você já instalou o RetroPet copiando os arquivos, mova a instalação antiga para um backup antes de rodar `bash install.sh`.
+
 Depois junte o `keys.json` daqui ao seu `~/.config/herdr-app/keys.json` (as chaves de `global` e a seção `mod:retropet-prefix`). Sem isso o layout funciona, mas sem o prefix e sem a troca de Digimon.
 
-`Ctrl+Shift+L` alterna entre os layouts; para remover, apague os arquivos copiados.
+`Ctrl+Shift+L` alterna entre os layouts. Para remover o RetroPet, apague os links da instalação.
 
 ## O que faz
 
@@ -33,6 +33,7 @@ Depois junte o `keys.json` daqui ao seu `~/.config/herdr-app/keys.json` (as chav
 - `Ctrl+Shift+D` troca o Digimon do agente em foco.
 - **Prefix estilo tmux:** `Ctrl+B` (ou `Ctrl+Space`) arma o prefix e a aba atual fica com contorno laranja; a tecla seguinte roda um comando de `mods/retropet-prefix/bindings.json` (`v`/`h` dividem, `c` nova aba, `b` recolhe a barra lateral, `f` Files, `Shift+G` Changes, `?` atalhos...).
 - Barra lateral, abas, molduras dos terminais, painéis Files/Changes e barra de status em pixel art, com fonte VGA.
+- Em **Settings → Look**, escolha o espaço entre painéis, a ação do botão da barra lateral, a marca dos espaços e se os ajudantes começam abertos ou recolhidos. Os ajustes valem para o RetroPet.
 
 Os mods não acessam a rede. `retropet-spaces` roda `git` e `hc machine` (como o mod original do Herdr), e `retropet-prefix` usa `hc keys` para mandar o próprio prefix ao terminal.
 

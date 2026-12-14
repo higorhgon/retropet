@@ -4,9 +4,9 @@
 // A viewed done agent stays in Done until left.
 
 import { View, div, image, svg } from "gpui-kit";
-import { v_flex, h_flex } from "gpui-base";
+import { v_flex, h_flex, Scrollbar } from "gpui-base";
 import { DIGIMON } from "./digimon.js";
-import { agents, terminals, panes, focused, spaces, machines, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, window, layout } from "herdr";
+import { agents, terminals, panes, focused, spaces, machines, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, layout, layoutOptions } from "herdr";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -20,13 +20,13 @@ function find(node, id) {
 // The sidebar's rail goes by its width, not a flag: dragging its edge narrows it too.
 const narrow = () => (find(layout(), "sidebar")?.size?.px ?? Infinity) < 160;
 
-// To the rail (on macOS wide enough for the traffic lights), or back to the width it had.
-function toggleSidebar() {
-  const width = find(layout(), "sidebar")?.size?.px;
-  if (!narrow()) setShared("sidebar.width", width);
-  // Mods edited before the rail went by width still read the flag.
-  setShared("sidebar.collapsed", !narrow());
-  run("layout.resize", { id: "sidebar", px: narrow() ? (shared("sidebar.width") ?? 268) : window()?.platform === "macos" ? 76 : 44 });
+function helperChoices() {
+  try {
+    const choices = JSON.parse(localStorage.getItem("helpers.folded") ?? "{}");
+    return choices && typeof choices === "object" && !Array.isArray(choices) ? choices : {};
+  } catch {
+    return {};
+  }
 }
 
 const clean = (s) => (s ?? "").replace(/^[^\p{L}\p{N}]+/u, "").trim();
@@ -104,7 +104,7 @@ const CARDS = [["#2a1f3d", "#5b3f80"], ["#1f2438", "#3b4466"], ["#1b2e33", "#2f5
 // A Digimon per agent, hashed from its address so each agent keeps its own.
 // Pixel art in digimon.js, four frames: "idle" (rows), "sleep", "call" and "poke"; empty border rows and
 // columns are trimmed. ctrl-shift-d (retropet-digimon) steps an agent through the list: shared "retropet.digimon".
-const pick = (key) => DIGIMON[(hash(key) + (shared("retropet.digimon")?.[key] ?? 0)) % DIGIMON.length];
+const pick = (key) => DIGIMON[(hash(key) + (shared("retropet.digimon")?.[key] ?? shared("retro.digimon")?.[key] ?? 0)) % DIGIMON.length];
 function digimon(key, frame = "idle") {
   const one = pick(key);
   const d = frame !== "idle" && one[frame] ? one[frame] : one;
@@ -320,18 +320,20 @@ export default class Agents extends View {
     list = [...pinned, ...rest];
     setAgentOrder(list.map((a) => a.address));
 
+    const choices = helperChoices();
+    const defaultFolded = layoutOptions().helpers === "folded";
     const withKids = (a, i) => {
       const subs = collapsed ? [] : this.tree(all, a.address);
-      const r = row(a, i, subs);
-      if (this.folded.has(a.address)) return [r];
-      return [r, ...subs.map((s) => this.subRow(t, s, shown, byPriority))];
+      const forced = subs.some((s) => kidStatus(s.t, this.listed) === "blocked");
+      const folded = !forced && (choices[a.address] ?? defaultFolded) === true;
+      const r = row(a, i, subs, folded, forced);
+      return folded ? [r] : [r, ...subs.map((s) => this.subRow(t, s, shown, byPriority))];
     };
 
     // The fold chevron; folded, the count too, colored by the most urgent one.
-    const fold = (a, subs) => {
+    const fold = (a, subs, folded, forced) => {
       const sts = subs.map((s) => kidStatus(s.t, this.listed));
       const top = sts.reduce((m, s) => ((RANK[s] ?? 0) > (RANK[m] ?? 0) ? s : m), null);
-      const open = !this.folded.has(a.address);
       return div()
         .id(`fold-${a.address}`)
         .h(18)
@@ -341,16 +343,16 @@ export default class Agents extends View {
         .items_center()
         .rounded(4)
         .text_size(11)
-        .text_color(open ? t.dim : (t[top] ?? t.dim))
-        .cursor_pointer()
-        .hover((s) => s.bg(t.hover).text_color(t.foreground))
-        .on_click((_e, cx) => {
-          cx.stop_propagation();
-          open ? this.folded.add(a.address) : this.folded.delete(a.address);
-          cx.notify();
-        })
-        .child(svg(`mods/workspace-chrome/chevron-${open ? "down" : "right"}.svg`).size(11).flex_none())
-        .when(!open, (el) => el.child(String(subs.length)));
+        .text_color(folded ? (t[top] ?? t.dim) : t.dim)
+        .when(!forced, (el) => el.cursor_pointer().tooltip(folded ? "Show helpers" : "Hide helpers")
+          .hover((s) => s.bg(t.hover).text_color(t.foreground))
+          .on_click((_e, cx) => {
+            cx.stop_propagation();
+            localStorage.setItem("helpers.folded", JSON.stringify({ ...helperChoices(), [a.address]: !folded }));
+            cx.notify();
+          }))
+        .child(svg(`mods/workspace-chrome/chevron-${folded ? "right" : "down"}.svg`).size(11).flex_none())
+        .when(folded, (el) => el.child(String(subs.length)));
     };
 
     // A row reads "space \u00b7 detail": the detail is a tab someone named or the
@@ -374,7 +376,7 @@ export default class Agents extends View {
 
     // Machines in order, for the cards' colors: this computer first, then by name.
     const remoteNames = [...new Set([...machines().map((m) => m.name), ...list.map((a) => (a.address.includes("/") ? a.address.split("/")[0] : null))].filter(Boolean))].sort();
-    const row = (a, i, subs = []) => {
+    const row = (a, i, subs, folded, forced) => {
       const pic = icon(a.program, 16, t.foreground);
       const more = detail.get(a.address);
       // An agent on another machine (`vps/t7`) says which.
@@ -462,14 +464,14 @@ export default class Agents extends View {
           .when(a.status === "idle", (el) => el.child(div().absolute().top(4).right(4).size(14).border(1).border_color(t.muted).bg(t.background).font_family(PX).text_size(11).text_color(t.muted).flex().items_center().justify_center().child("z")))
           .when(a.pinned, (el) => el.child(svg("mods/workspace-chrome/pin.svg").absolute().bottom(4).right(4).size(11).text_color(t.accent))))
         .child(v_flex().flex_1().min_w(0).gap(5)
-          .child(h_flex().items_center().gap(5)
-            .when(Boolean(agentIcon), (el) => el.child(div().size(22).flex_none().flex().items_center().justify_center().border(1).border_color(tone).child(agentIcon)))
+          .child(h_flex().items_stretch().gap(5)
+            .when(a.status === "working" || a.status === "blocked", (el) => el.loop("opacity", { from: 0.45, to: 1, period: 1100 }))
+            .when(Boolean(agentIcon), (el) => el.child(div().px(5).flex_none().flex().items_center().justify_center().border(1).border_color(tone).child(agentIcon)))
             .child(div().px(5).py(1).border(1).border_color(tone).font_family(PX).text_size(13).text_color(tone)
-              .when(a.status === "working" || a.status === "blocked", (el) => el.loop("opacity", { from: 0.45, to: 1, period: 1100 }))
               .child(word)))
           .child(div().truncate().font_family(PX).text_size(19).font_bold().text_color(t.foreground).child(title))
           .when(Boolean(sub), (el) => el.child(div().truncate().font_family(PX).text_size(14).text_color(t.muted).child(sub)))
-          .when(subs.length > 0, (el) => el.child(fold(a, subs))));
+          .when(subs.length > 0, (el) => el.child(fold(a, subs, folded, forced))));
     };
 
     // Groups in list order: spaces (grouped) or priority sections. Agents of a
@@ -546,7 +548,24 @@ export default class Agents extends View {
       .when(list.length === 0 && !collapsed, (el) =>
         el.child(div().px(12).text_size(12).text_color(t.dim).child("No agent status yet. Agents show up here when they report their status. Older versions and agents inside tmux may not.")),
       )
-      .child(v_flex().id("ag-list").flex_1().min_h(0).px(collapsed ? 0 : 8).overflow_y_scrollbar().mode("always").children(rows))
+      .child(
+        v_flex().relative().flex_1().min_h(0)
+          .child(v_flex().id("ag-list").flex_1().min_h(0).px(collapsed ? 0 : 8).overflow_y_scroll()
+            .child(v_flex().id("ag-rows").flex_none()
+              .on_scroll_wheel((_event, cx) => {
+                if (this.scrollIdleTimer) this.scrollIdleTimer.cancel();
+                else cx.notify();
+                this.scrollIdleTimer = cx.timer.after(650, (cx) => {
+                  this.scrollIdleTimer = null;
+                  cx.notify();
+                });
+              })
+              .children(rows)))
+          .child(div().id("ag-scrollbar").absolute().inset_0()
+            .opacity(this.scrollIdleTimer ? 1 : 0)
+            .transition("opacity", { duration: this.scrollIdleTimer ? 180 : 320, easing: "ease-in-out" })
+            .child(Scrollbar.vertical("ag-list").mode("always").absolute().inset_0())),
+      )
       .when(collapsed, (el) =>
         el.child(
           h_flex()
@@ -559,7 +578,7 @@ export default class Agents extends View {
                 .text_size(13)
                 .text_color(t.dim)
                 .hover((s) => s.text_color(t.foreground))
-                .on_click(toggleSidebar)
+                .on_click(() => run("mod.open", { name: "retropet-sidebar-fold" }))
                 .child("»"),
             ),
         ),

@@ -6,7 +6,7 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { spaces, machines, panes, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout } from "herdr";
+import { spaces, machines, panes, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, layoutOptions } from "herdr";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -44,6 +44,22 @@ const PX = "PxPlus IBM VGA 8x16"; // headings and names
 const PXS = "Pixelated MS Sans Serif"; // small print (the sidebar uses PX at 14 instead)
 const ORANGE = "#f0a04b";
 const ART = "mods/retropet-spaces/art";
+
+// Keep leading emoji intact, including joined emoji and flags.
+const EMOJI = /^(?:[#*0-9]\uFE0F?\u20E3|\p{Regional_Indicator}{2}|(?:\p{Emoji_Presentation}|(?=[\u{1F000}-\u{1FFFF}])\p{Extended_Pictographic}|\p{Extended_Pictographic}(?=\uFE0F)|\p{Emoji_Modifier_Base}(?=\p{Emoji_Modifier}))\uFE0F?[\p{Emoji_Modifier}\u{E0020}-\u{E007F}]*(?:\u200D\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?)*)(?![\p{Grapheme_Extend}\p{Emoji_Modifier}\u200D])/u;
+function spaceMark(t, space, letter) {
+  const color = shared("space.colors")?.[space.id] ?? "ansi6";
+  const custom = /^#[0-9a-f]{6}$/i.test(color);
+  const fill = custom ? color : letter ? MARK[color] ?? MARK.ansi6 : t[color] ?? MARK.ansi6;
+  if (!letter) return div().size(6).flex_none().bg(fill);
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(fill.slice(i, i + 2), 16));
+  const ink = (r * 299 + g * 587 + b * 114) / 1000 > 145 ? "#1b1b1b" : "#ffffff";
+  const name = space.name.trimStart();
+  const initial = EMOJI.exec(name)?.[0] ?? ([...name][0]?.toUpperCase() || "?");
+  return h_flex().size(18).flex_none().items_center().justify_center().bg(fill)
+    .font_family(PX).text_size(14).text_color(ink).child(initial);
+}
+
 // A heading: icon, LABEL, a rule to the edge, then whatever goes on the right.
 export function pixelHeading(t, { icon, label, color, right = [] }) {
   return h_flex().flex_1().min_w(0).gap(7).items_center()
@@ -417,9 +433,7 @@ export default class Spaces extends View {
   row({ w, i, g, tree }, t) {
     const on = w.active;
     const fromIndex = this.pressed === null ? -1 : spaces().findIndex(s => s.id === this.pressed);
-    const colors = shared("space.colors") ?? {};
-    const color = colors[w.id] ?? "ansi6";
-    const fill = color.startsWith("#") ? color : (t[color] ?? MARK[color]);
+    const letter = layoutOptions().space_marks === "letter";
     return v_flex()
       .relative()
       .id(`space-${w.id}`)
@@ -467,7 +481,7 @@ export default class Spaces extends View {
           .gap(9)
           .items_center()
           .when(Boolean(tree), el => el.pl(22).child(svg("mods/workspace-chrome/branch.svg").size(13).text_color(t.dim)))
-          .when(!tree, el => el.child(div().size(6).flex_none().bg(fill)))
+          .when(!tree || letter, el => el.child(spaceMark(t, w, letter)))
           .child(div().flex_shrink(0).max_w(140).truncate().font_family(PX).text_size(16).line_height("16px")
             .text_color(on ? t.foreground : t.muted).child(w.name))
           .when(w.status === "blocked" || w.status === "done", el => el.child(div().flex_none().font_family(PX).text_size(16).text_color(tone(t, w.status)).child(w.status === "blocked" ? "!" : "*")))
@@ -475,7 +489,8 @@ export default class Spaces extends View {
       );
   }
 
-  compact({ w, i }, t) {
+  compact({ w }, t) {
+    const letter = layoutOptions().space_marks === "letter";
     return railCell(h_flex()
       .id(`space-${w.id}`)
       .relative()
@@ -487,7 +502,8 @@ export default class Spaces extends View {
       .when(w.active, (el) => el.bg(t.selected))
       .when(!w.active, (el) => el.hover((s) => s.bg(t.hover)))
       .on_click(() => run("space.select", { id: w.id }))
-      .child(div().text_color(w.active ? t.foreground : t.muted).child(String(i + 1)))
+      .tooltip(w.name)
+      .child(spaceMark(t, w, letter))
       .child(div().absolute().right(5).text_color(tone(t, w.status)).child(glyph(w.status))));
   }
 
