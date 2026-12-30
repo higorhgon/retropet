@@ -23,6 +23,7 @@ export default class Tabs extends View {
     this.pressed = null;
     this.scroll = ScrollHandle.new();
     this.panels = JSON.parse(localStorage.getItem("panels") ?? "{}");
+    this.lastFocused = {};
   }
 
   // The side panel is remembered per space: switching shows that space's choice
@@ -70,8 +71,14 @@ export default class Tabs extends View {
     const button = (id, label, action) => div().id(id).size(26).flex_none().flex().items_center().justify_center().rounded(6).text_color(t.dim).hover(s => s.bg(t.hover).text_color(t.foreground))
       .on_mouse_down("left", stop).on_click(action).child(label);
     const prefix = Boolean(shared("prefix.armed"));
+    const allPanes = panes();
+    for (const p of allPanes) {
+      if (p.focused) this.lastFocused[p.tab] = p.pane;
+    }
     const item = (c, i) => {
-      const program = panes().find(p => p.tab === c.id && p.program?.agent)?.program ?? panes().find(p => p.tab === c.id)?.program;
+      const tabPanes = allPanes.filter(p => p.tab === c.id);
+      const activePane = tabPanes.find(p => p.focused) ?? tabPanes.find(p => p.pane === this.lastFocused[c.id]);
+      const program = activePane?.program ?? tabPanes.find(p => p.program?.agent)?.program ?? tabPanes[0]?.program;
       const name = /^tb\d+$/.test(c.name) ? program?.name ?? "Terminal" : c.name;
       return h_flex().id(`tab-${c.id}`).h(29).px(10).gap(7).items_center().flex_none().text_size(retro ? 12.8 : 12.5)
         // A rename or status dot on this or an earlier tab can push the active one out.
