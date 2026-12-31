@@ -1,6 +1,6 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, ScrollHandle } from "gpui-base";
-import { spaces, panes, run, openOverlay, theme, window, shared, layout, settings, layoutOptions } from "herdr";
+import { spaces, panes, run, openOverlay, theme, window, shared, setShared, nextCommand, layout, settings, layoutOptions } from "herdr";
 
 // The active tab while the prefix key is armed: herdr-pixel-layout's selected tab (2px outline,
 // the same orange at 12% as fill).
@@ -19,11 +19,91 @@ function find(node, id) {
 }
 
 export default class Tabs extends View {
-  init() {
+  init(_props, cx) {
     this.pressed = null;
     this.scroll = ScrollHandle.new();
     this.panels = JSON.parse(localStorage.getItem("panels") ?? "{}");
     this.lastFocused = {};
+    this.movingTab = false;
+    cx.spawn(async (cx) => {
+      for (;;) {
+        const cmd = await nextCommand();
+        if (cmd === "move_tab") {
+          const req = shared("retropet.move_tab");
+          if (req?.tabId && req?.targetSpaceId) {
+            setShared("retropet.move_tab", null);
+            await this.moveTabToSpace(req.tabId, req.targetSpaceId, cx);
+          }
+        }
+      }
+    });
+  }
+
+  async moveTabToSpace(tabId, targetSpaceId, cx) {
+    if (this.movingTab) return;
+    this.movingTab = true;
+    try {
+      const allSpaces = spaces();
+      const sourceSpace = allSpaces.find(s => (s.tabs ?? []).some(t => t.id === tabId));
+      const targetSpace = allSpaces.find(s => s.id === targetSpaceId);
+      if (!sourceSpace || !targetSpace || sourceSpace.id === targetSpace.id) return;
+      if ((sourceSpace.machine ?? null) !== (targetSpace.machine ?? null)) return;
+
+      const sourceTab = (sourceSpace.tabs ?? []).find(t => t.id === tabId);
+      const customName = sourceTab?.named ? sourceTab.name : "";
+      const tabPanes = panes().filter(p => p.tab === tabId && p.terminal);
+      if (tabPanes.length === 0) return;
+
+      const terminals = tabPanes.map(p => ({ address: p.terminal, name: p.name }));
+      const focusedPaneId = tabPanes.find(p => p.focused)?.pane ?? this.lastFocused[tabId];
+      const focusedAddr = tabPanes.find(p => p.pane === focusedPaneId)?.terminal ?? null;
+
+      const waitUntil = async (pred, timeoutMs = 4000) => {
+        const start = Date.now();
+        while (Date.now() - start < timeoutMs) {
+          if (pred()) return true;
+          await cx.sleep(30);
+        }
+        return pred();
+      };
+
+      const addrs = new Set(terminals.map(t => t.address));
+      for (const t of terminals) run("terminal.park", { terminal: t.address });
+      const parked = await waitUntil(() => !panes().some(p => p.terminal && addrs.has(p.terminal)));
+      if (!parked) return;
+
+      run("space.select", { id: targetSpaceId });
+      await waitUntil(() => spaces().some(s => s.id === targetSpaceId && s.active));
+
+      const first = terminals[0];
+      run("terminal.keep", { terminal: first.address, place: "tab" });
+      const keptFirst = await waitUntil(() => panes().some(p => p.terminal === first.address));
+      if (!keptFirst) return;
+
+      const firstPane = panes().find(p => p.terminal === first.address);
+      const newTabId = firstPane?.tab;
+      if (first.name && firstPane?.pane) run("pane.rename", { pane: firstPane.pane, name: first.name });
+
+      for (let i = 1; i < terminals.length; i++) {
+        const item = terminals[i];
+        const anchor = newTabId ? panes().find(p => p.tab === newTabId) : null;
+        if (anchor?.pane) run("pane.focus", { pane: anchor.pane });
+        run("terminal.keep", { terminal: item.address, place: "right" });
+        const kept = await waitUntil(() => panes().some(p => p.terminal === item.address));
+        if (kept && item.name) {
+          const pane = panes().find(p => p.terminal === item.address);
+          if (pane?.pane) run("pane.rename", { pane: pane.pane, name: item.name });
+        }
+      }
+
+      if (newTabId) run("tab.rename", { id: newTabId, name: customName });
+      if (focusedAddr) {
+        const fp = panes().find(p => p.terminal === focusedAddr);
+        if (fp?.pane) run("pane.focus", { pane: fp.pane });
+      }
+    } finally {
+      this.movingTab = false;
+    }
   }
 
   // The side panel is remembered per space: switching shows that space's choice
@@ -93,7 +173,7 @@ export default class Tabs extends View {
           if (from !== null && from !== i) run("tab.move", { id: shown[from].id, index: space.tabs.findIndex(x => x.id === c.id) + 1 });
           else run("tab.select", { id: c.id });
         })
-        .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "menu", kind: "popup", width: 200, props: { tab: "tab", target: { id: c.id, space: space.id } } }); })
+        .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "retropet-tab-menu", kind: "popup", width: 220, props: { target: { id: c.id, space: space.id } } }); })
         .when(Boolean(program?.icon), el => el.child(program.tint ? svg(program.icon).size(14).text_color(t.muted) : image(program.icon).size(14)))
         .child(div().max_w(170).truncate().child(c.zoomed ? `${name} Z` : name))
         .when(c.status === "working", el => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))
